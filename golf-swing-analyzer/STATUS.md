@@ -7,6 +7,10 @@ no StickS3 yet (keep iterating in simulation) · Part 2 choices kept as they are
 **Part 3: camera dropped for now, keep it simple** · clamp packaging: hidden torsion bar
 chosen 2026-11-30, then found not buildable; side module confirmed the same day, then found not
 to close when laid out (clamp concept open: the user's decision).
+* **2026-11-30: new brief `../sse-gl1-update.md`** (the user's). It uses Sony's SSE-GL1 as a
+  benchmark for the existing StickS3 / BMI270, and applies to **Parts 1 and 2 only**. Part 3
+  stays our own device. The brief comes first; the Part 3 study of a lighter clamp close to the
+  shaft is paused. If the scope is unclear, ask the user.
 
 ## Where things stand
 | Part | State |

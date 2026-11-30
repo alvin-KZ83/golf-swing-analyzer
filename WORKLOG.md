@@ -127,13 +127,10 @@ These go to the user. Nothing has been changed for them.
 
 ## Open questions for the user
 * Conflicts 2–5 above. They change the Part 1 and Part 2 design.
-* Cloud pushes need the Claude GitHub app with write access to the repository. The repository
-  was made public on 2026-11-30, so read access works.
-  * 2026-11-30: a cloud session failed with "Authentication failed while accessing the
-    repository". Checked from the local machine: the repository is public and an anonymous
-    `git ls-remote` works. On GitHub the **Claude** app is *authorized* for `alvin-KZ83`
-    ("Never used") but **not installed** on the account; only the ChatGPT Codex Connector is.
-  * Fix (the user's step): install the app at
-    https://github.com/apps/claude/installations/new → "Only select repositories" →
-    `golf-swing-analyzer` → Install & Authorize. Then start the cloud session again.
-  * Until that is done, cloud sessions can't clone or push here. Local pushes still work.
+
+## Resolved
+* **Cloud GitHub access (2026-11-30).** A cloud session failed with "Authentication failed while
+  accessing the repository". The cause: the Claude GitHub app was authorized but not installed.
+  The user has now installed it for `alvin-KZ83/golf-swing-analyzer` only, with read and write
+  access to code, so cloud sessions can clone and push. A session that had already failed must
+  be started again. If one still fails, reconnect GitHub at claude.ai/customize/connectors.

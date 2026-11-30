@@ -101,6 +101,7 @@ size_t SwingCapture::takeWindow(std::vector<int16_t>& out, std::vector<int32_t>&
   out_k.resize(n);
   gaps.clear();
   const int32_t k0 = ringk_[idx(win_start_)];
+  win_k0_ = k0;
   for (size_t j = 0; j < n; ++j) {
     const size_t i = idx(win_start_ + j);
     for (int a = 0; a < 6; ++a) out[6 * j + a] = ring_[6 * i + a];

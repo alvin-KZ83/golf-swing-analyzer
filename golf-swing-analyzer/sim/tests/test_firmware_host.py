@@ -36,3 +36,12 @@ def test_lsm6_fifo_assembler():
     r = _build_and_run("lsm6_fifo_test", [FW / "src" / "lsm6_fifo.cpp", FW / "test_host" / "lsm6_fifo_test.cpp"])
     assert r.returncode == 0, r.stdout
     assert "ALL PASS" in r.stdout
+
+
+def test_bmi270_fifo_and_bench_dump():
+    """StickS3 P0 code (docs/06_benchmark.md §6): FIFO parser, bench ODR codes, register
+    readback check, bench dump framing and CRC32 (firmware/src/bmi270_fifo.h, bench_dump.h)."""
+    r = _build_and_run("bmi270_test", [FW / "test_host" / "bmi270_test.cpp"])
+    print(r.stdout)
+    assert r.returncode == 0, r.stdout
+    assert "ALL PASS" in r.stdout

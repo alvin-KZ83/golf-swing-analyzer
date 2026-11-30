@@ -24,6 +24,18 @@
 #include "swing_json.h"
 #include "ui.h"
 
+#if !defined(GS_BOARD_P3)
+// P0 capture tooling (docs/06_benchmark.md §6): bench runs, IMU diagnostics, raw export with
+// k0 and gaps. StickS3 only; the p3 build is unchanged.
+#include <esp_heap_caps.h>
+#include <esp_timer.h>
+
+#include "bench_dump.h"
+#define GS_P0 1
+#else
+#define GS_P0 0
+#endif
+
 namespace {
 
 ImuDriver g_imu;
@@ -44,6 +56,27 @@ std::vector<int16_t> g_last_s;
 std::atomic<uint32_t> g_last_id{0};
 double g_last_fs = app::kOdrNominal;
 SemaphoreHandle_t g_last_mtx = nullptr;
+#if GS_P0
+int32_t g_win_k0 = 0;                // absolute sample index of the window's first sample
+int32_t g_last_k0 = 0;
+std::vector<swing::Gap> g_last_g;    // the last window's gaps (never a k array: memory)
+// bench run state (P0 step b); the steps are in benchrun::step() above imuTask
+namespace benchrun {
+enum : int { Idle = 0, Requested, Running, Done, Resume };
+std::atomic<int> state{Idle};
+int hz = 0;
+double secs = 0;
+int64_t t_end_us = 0;
+int16_t* s = nullptr;            // n x 6 raw counts
+int32_t* k = nullptr;
+size_t n = 0, cap = 0;
+bmi270::PollInfo* p = nullptr;
+size_t np = 0, pcap = 0;
+bench::Summary sum;
+uint32_t skipped0 = 0, i2c0 = 0, junk0 = 0;
+bool restored = true;
+}  // namespace benchrun
+#endif
 
 // settings + shared state
 store::Settings g_set;
@@ -155,10 +188,10 @@ void sendStatus() {
   xSemaphoreTake(g_view_mtx, portMAX_DELAY);
   for (const ClubSession& cs : g_sess) n_sw += cs.n_sw;
   xSemaphoreGive(g_view_mtx);
-  char b[400];
+  char b[GS_P0 ? 600 : 400];
   xSemaphoreTake(g_set_mtx, portMAX_DELAY);
   const swing::ZoneState& z = g_set.zone[zoneKey()];
-  const int n = snprintf(b, sizeof b,
+  int n = snprintf(b, sizeof b,
                          "{\"t\":\"status\",\"state\":\"%s\",\"club\":\"%s\",\"mode\":\"%s\",\"hand\":\"%c\","
                          "\"batt\":%d,\"odr_meas\":%.1f,\"mount_cal\":%s,\"n_swings\":%d,\"skipped\":%lu,"
                          "\"last_id\":%lu,\"lever\":%.3f,\"fb\":\"%s\",\"zone\":\"%s\",\"tw\":%.4f,\"fw\":%.3f}",
@@ -169,6 +202,23 @@ void sendStatus() {
                          g_set.lever[g_set.club] > 0 ? g_set.lever[g_set.club] : club().lever_m,
                          fbName(g_set.fb), g_set.zone_auto ? "auto" : "fixed", z.tempo_w, z.face_w);
   xSemaphoreGive(g_set_mtx);
+#if GS_P0
+  // [P0] IMU diagnostics (docs/03 §3), inserted before the closing brace. Maxima are since
+  // boot or the last bench run; the counters since boot.
+  if (n > 1 && n < static_cast<int>(sizeof b)) {
+    --n;
+    const int m = snprintf(b + n, sizeof b - n,
+                           ",\"i2c_err\":%lu,\"junk\":%lu,\"fifo_hwm\":%u,\"poll_max_ms\":%.1f,"
+                           "\"win_drop\":%lu,\"cfg_ok\":%s,\"imu_init\":%u,\"bench\":%s}",
+                           static_cast<unsigned long>(g_imu.i2cFailures()),
+                           static_cast<unsigned long>(g_imu.junkBytes()),
+                           static_cast<unsigned>(g_imu.fifoHighWater()), g_imu.maxPollGapUs() / 1000.0,
+                           static_cast<unsigned long>(g_windows_dropped.load()),
+                           g_imu.configOk() ? "true" : "false", static_cast<unsigned>(g_imu.initStatus()),
+                           benchrun::state.load() != benchrun::Idle ? "true" : "false");
+    n = (m > 0 && n + m < static_cast<int>(sizeof b)) ? n + m : 0;
+  }
+#endif
   if (n > 0) ble::sendJson(b, n);
 }
 
@@ -256,17 +306,105 @@ void onSample(int32_t k, const int16_t s[6], void*) {
     return;
   }
   if (g_cap->takeWindow(g_win_s, g_win_k, g_win_g) > 0) {
+#if GS_P0
+    g_win_k0 = g_cap->windowK0();
+#endif
     g_win_busy = true;
     xSemaphoreGive(g_win_ready);
   }
 }
+
+#if GS_P0
+// ------------------------------------------------------------------ bench run (P0 step b)
+// "bench <hz> <seconds>" on the USB serial port (loop() parses it and allocates the PSRAM
+// buffers). imuTask, the only owner of the internal I2C bus, then:
+//   Requested: sets the bench ODR, reads the registers back, starts the clock -> Running
+//   Running:   polls into the buffers (one PollInfo per poll); when the time is up or a
+//              buffer is full, records the summary and restores 1600 Hz -> Done
+//   Done:      keeps draining the FIFO (no swing capture) while loop() dumps the run
+//   Resume:    loop() has dumped: swing capture restarts -> Idle
+namespace benchrun {
+
+void onSample(int32_t kk, const int16_t v[6], void*) {
+  if (n >= cap) {
+    sum.full = true;
+    return;
+  }
+  for (int a = 0; a < 6; ++a) s[6 * n + a] = v[a];
+  k[n++] = kk;
+}
+void discard(int32_t, const int16_t*, void*) {}
+
+void freeBuffers() {
+  heap_caps_free(s);
+  heap_caps_free(k);
+  heap_caps_free(p);
+  s = nullptr;
+  k = nullptr;
+  p = nullptr;
+  n = cap = np = pcap = 0;
+}
+
+// Called from imuTask instead of the normal poll. Returns false when no bench run is active.
+bool step() {
+  const int st = state.load();
+  if (st == Idle) return false;
+  if (st == Requested) {
+    sum = bench::Summary{};
+    sum.hz_req = hz;
+    sum.seconds = secs;
+    sum.set_ok = g_imu.setOdr(hz);
+    g_imu.resetStats();
+    sum.cfg_ok = g_imu.readConfig();
+    sum.init_status = g_imu.initStatus();
+    g_imu.configString(sum.regs, sizeof sum.regs);
+    skipped0 = g_imu.skippedFrames();
+    i2c0 = g_imu.i2cFailures();
+    junk0 = g_imu.junkBytes();
+    t_end_us = esp_timer_get_time() + static_cast<int64_t>(secs * 1e6);
+    state = Running;
+    return true;
+  }
+  if (st == Running) {
+    g_imu.poll(onSample, nullptr);
+    if (np < pcap) p[np++] = g_imu.lastPoll();
+    else sum.full = true;
+    if (esp_timer_get_time() >= t_end_us || sum.full) {
+      sum.odr_meas = g_imu.measuredOdr();
+      sum.skipped = g_imu.skippedFrames() - skipped0;
+      sum.i2c_fail = g_imu.i2cFailures() - i2c0;
+      sum.junk = g_imu.junkBytes() - junk0;
+      sum.fifo_hwm = g_imu.fifoHighWater();
+      sum.poll_gap_max_us = g_imu.maxPollGapUs();
+      sum.n_frames = static_cast<uint32_t>(n);
+      sum.n_polls = static_cast<uint32_t>(np);
+      restored = g_imu.setOdr(static_cast<int>(app::kOdrNominal)) && g_imu.readConfig();
+      g_imu.resetStats();
+      state = Done;
+    }
+    return true;
+  }
+  if (st == Done) {
+    g_imu.poll(discard, nullptr);
+    return true;
+  }
+  // Resume
+  g_cap->reset();
+  state = Idle;
+  return false;
+}
+}  // namespace benchrun
+#endif
 
 void imuTask(void*) {
   TickType_t last = xTaskGetTickCount();
   uint32_t tick = 0;
   swing::SwingCapture::State prev = swing::SwingCapture::State::Idle;
   for (;;) {
-    g_imu.poll(onSample, nullptr);
+#if GS_P0
+    if (!benchrun::step())
+#endif
+      g_imu.poll(onSample, nullptr);
     if ((++tick % 4) == 0) {  // ~60 Hz: keys (StickS3: shares the I2C bus with the IMU)
       const board::Keys k = board::pollKeys();
       uint8_t b = 0;
@@ -324,6 +462,10 @@ void handleResult(const swing::Result& r, double fs) {
   g_last_s.assign(g_win_s.begin(), g_win_s.end());
   g_last_fs = fs;
   g_last_id = meta.id;
+#if GS_P0
+  g_last_k0 = g_win_k0;
+  g_last_g.assign(g_win_g.begin(), g_win_g.end());
+#endif
   xSemaphoreGive(g_last_mtx);
 
   xSemaphoreTake(g_view_mtx, portMAX_DELAY);
@@ -509,12 +651,35 @@ void handleCommand(const char* text) {
     const uint32_t id = d["id"] | 0u;
     xSemaphoreTake(g_last_mtx, portMAX_DELAY);
     if (id == g_last_id && !g_last_s.empty()) {
-      char b[200];
-      const int n = snprintf(b, sizeof b,
-                             "{\"t\":\"raw_begin\",\"id\":%lu,\"n\":%u,\"fs\":%.3f,\"lsb_g\":%.3f,"
-                             "\"lsb_a\":%.1f,\"fmt\":\"i16x6\"}",
-                             static_cast<unsigned long>(id), static_cast<unsigned>(g_last_s.size() / 6),
-                             g_last_fs, app::kGyroLsbPerDps, app::kAccLsbPerG);
+      char b[GS_P0 ? 900 : 200];
+      int n = snprintf(b, sizeof b,
+                       "{\"t\":\"raw_begin\",\"id\":%lu,\"n\":%u,\"fs\":%.3f,\"lsb_g\":%.3f,"
+                       "\"lsb_a\":%.1f,\"fmt\":\"i16x6\"}",
+                       static_cast<unsigned long>(id), static_cast<unsigned>(g_last_s.size() / 6),
+                       g_last_fs, app::kGyroLsbPerDps, app::kAccLsbPerG);
+#if GS_P0
+      // [P0] times survive gaps: absolute index of the first sample and the window's gaps
+      // [[index of the first sample after the gap, samples lost], ...] (docs/03 §3)
+      if (n > 1 && n < static_cast<int>(sizeof b)) {
+        char regs[96];
+        g_imu.configString(regs, sizeof regs);
+        --n;
+        n += snprintf(b + n, sizeof b - n,
+                      ",\"k0\":%ld,\"odr_req\":%.0f,\"rng_g\":%.0f,\"rng_a\":%.0f,\"fw\":\"%s\","
+                      "\"regs\":\"%s\",\"gaps\":[",
+                      static_cast<long>(g_last_k0), app::kOdrNominal, app::kGyroRangeDps, app::kAccRangeG,
+                      app::kFwVersion, regs);
+        size_t shown = 0;
+        for (const swing::Gap& g : g_last_g) {
+          if (n + 40 >= static_cast<int>(sizeof b)) break;
+          n += snprintf(b + n, sizeof b - n, "%s[%ld,%ld]", shown ? "," : "", static_cast<long>(g.index),
+                        static_cast<long>(g.lost));
+          ++shown;
+        }
+        n += snprintf(b + n, sizeof b - n, "],\"gaps_more\":%u}",
+                      static_cast<unsigned>(g_last_g.size() - shown));
+      }
+#endif
       ble::sendJson(b, n);
       ble::send(reinterpret_cast<const uint8_t*>(g_last_s.data()), g_last_s.size() * 2, 2);
       const int m = snprintf(b, sizeof b, "{\"t\":\"raw_end\",\"id\":%lu}", static_cast<unsigned long>(id));
@@ -530,6 +695,98 @@ void handleCommand(const char* text) {
     sendLog("unknown command");
   }
 }
+
+#if GS_P0
+// ------------------------------------------------------------------ USB serial (P0)
+// Line commands on the USB serial port (docs/03_interfaces.md §7):
+//   bench <hz> <seconds>   bench run at 200 / 400 / 800 / 1600 Hz for 1-60 s, then a dump
+//   regs                   the last register readback
+void serialHelp() {
+  Serial.println("commands: bench <hz 200|400|800|1600> <seconds 1-60> | regs | help");
+}
+
+void startBench(int hz, double secs) {
+  if (benchrun::state.load() != benchrun::Idle) {
+    Serial.println("bench: a run is already active");
+    return;
+  }
+  if (g_cal.load() != 0) {
+    Serial.println("bench: finish the mount calibration first");
+    return;
+  }
+  if (!bmi270::odrCode(hz) || !(secs >= 1.0 && secs <= bench::kMaxSeconds)) {
+    serialHelp();
+    return;
+  }
+  // room for the ODR tolerance (+-1.7 %) and a FIFO backlog; polls every kImuPollMs
+  const size_t fcap = static_cast<size_t>(hz * secs * 1.05) + 256;
+  const size_t pc = static_cast<size_t>(secs * 1000.0 / app::kImuPollMs * 1.25) + 64;
+  benchrun::s = static_cast<int16_t*>(heap_caps_malloc(fcap * 6 * sizeof(int16_t), MALLOC_CAP_SPIRAM));
+  benchrun::k = static_cast<int32_t*>(heap_caps_malloc(fcap * sizeof(int32_t), MALLOC_CAP_SPIRAM));
+  benchrun::p = static_cast<bmi270::PollInfo*>(heap_caps_malloc(pc * sizeof(bmi270::PollInfo), MALLOC_CAP_SPIRAM));
+  if (!benchrun::s || !benchrun::k || !benchrun::p) {
+    benchrun::freeBuffers();
+    Serial.println("bench: not enough PSRAM");
+    return;
+  }
+  benchrun::n = 0;
+  benchrun::cap = fcap;
+  benchrun::np = 0;
+  benchrun::pcap = pc;
+  benchrun::hz = hz;
+  benchrun::secs = secs;
+  Serial.printf("bench: %d Hz for %.1f s; swing capture paused\n", hz, secs);
+  benchrun::state = benchrun::Requested;  // imuTask takes it from here
+}
+
+// Called from loop() once imuTask has finished the run (state Done).
+void benchDump() {
+  auto out = [](const char* q, size_t len) { Serial.write(reinterpret_cast<const uint8_t*>(q), len); };
+  const bench::Board d{app::kFwVersion, app::kBoardName,   app::kImuName,
+                       app::kGyroLsbPerDps, app::kAccLsbPerG, app::kGyroRangeDps,
+                       app::kAccRangeG};
+  bench::Writer w;
+  char b[700];
+  w.line(out, b, bench::headerLine(b, sizeof b, benchrun::sum, d));
+  for (size_t i = 0; i < benchrun::np; ++i) w.line(out, b, bench::pollLine(b, sizeof b, benchrun::p[i]));
+  for (size_t i = 0; i < benchrun::n; ++i)
+    w.line(out, b, bench::sampleLine(b, sizeof b, benchrun::k[i], benchrun::s + 6 * i));
+  w.end(out);
+  Serial.flush();
+  benchrun::freeBuffers();
+  if (!benchrun::restored) Serial.println("bench: WARNING: restoring 1600 Hz failed; check 'regs' or restart");
+  Serial.println("bench: done; swing capture resumes");
+  benchrun::state = benchrun::Resume;
+}
+
+void serialCommands() {
+  static char line[64];
+  static size_t len = 0;
+  while (Serial.available() > 0) {
+    const int c = Serial.read();
+    if (c < 0) break;
+    if (c == '\r') continue;
+    if (c != '\n') {
+      if (len + 1 < sizeof line) line[len++] = static_cast<char>(c);
+      continue;
+    }
+    line[len] = 0;
+    len = 0;
+    int hz = 0;
+    double secs = 0;
+    if (sscanf(line, "bench %d %lf", &hz, &secs) == 2) {
+      startBench(hz, secs);
+    } else if (!strcmp(line, "regs")) {
+      char regs[96];
+      g_imu.configString(regs, sizeof regs);
+      Serial.printf("regs %s (%s, INTERNAL_STATUS %u, %d Hz)\n", regs, g_imu.configOk() ? "ok" : "MISMATCH",
+                    static_cast<unsigned>(g_imu.initStatus()), g_imu.odrHz());
+    } else if (line[0]) {
+      serialHelp();
+    }
+  }
+}
+#endif
 
 void showError(const char* l1, const char* l2) {
   xSemaphoreTake(g_view_mtx, portMAX_DELAY);
@@ -575,6 +832,15 @@ void setup() {
     showError("IMU init failed:", g_imu.lastError());
     return;  // stay on the error screen
   }
+#if GS_P0
+  {
+    g_last_g.reserve(64);
+    char regs[96];
+    g_imu.configString(regs, sizeof regs);
+    Serial.printf("BMI270 readback %s: %s (INTERNAL_STATUS %u)\n", g_imu.configOk() ? "ok" : "MISMATCH", regs,
+                  static_cast<unsigned>(g_imu.initStatus()));
+  }
+#endif
 
   const uint64_t mac = ESP.getEfuseMac();
   snprintf(g_name, sizeof g_name, "GolfSense-%02X%02X", static_cast<unsigned>((mac >> 32) & 0xFF),
@@ -682,6 +948,10 @@ void loop() {
   }
   char cmd[256];
   while (ble::popCommand(cmd, sizeof cmd)) handleCommand(cmd);
+#if GS_P0
+  serialCommands();
+  if (benchrun::state.load() == benchrun::Done) benchDump();
+#endif
 
   // calibration flow
   const int cal = g_cal.load();

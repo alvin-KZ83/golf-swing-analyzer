@@ -49,6 +49,10 @@ class SwingCapture {
   // Discard a ready window (e.g. the analysis is still busy with the previous one).
   void dropWindow() { ready_ = false; }
 
+  // Absolute sample index k of the first sample of the last window taken (takeWindow makes
+  // the window's indices relative to it). Lets an export keep device time across windows.
+  int32_t windowK0() const { return win_k0_; }
+
   State state() const { return state_; }
   double motionPeakDps() const { return peak_dps_; }
   void reset();
@@ -69,6 +73,7 @@ class SwingCapture {
   bool ready_ = false;
   uint64_t win_start_ = 0, win_end_ = 0;  // [start, end)
   int32_t last_k_ = -1;
+  int32_t win_k0_ = 0;
 };
 
 }  // namespace swing

@@ -1,6 +1,6 @@
 # Work log: the hand-off file (rules in CLAUDE.md)
 
-Updated: 2026-11-30, cloud session (step 2 done, starting step 3).
+Updated: 2026-11-30, cloud session (steps 3a and 3b written; 3c next).
 Base commit of the audit: `0470865`, re-checked at `a63b59f`.
 
 ## Current task
@@ -19,8 +19,16 @@ The Part 3 lighter-clamp study stays paused until this is done.
 - [x] 2. `golf-swing-analyzer/docs/06_benchmark.md` v0.1: audit, feasibility matrix, the five
   conflicts, missing measurements (R-1…R-17) mapped to gates A–H and HW-1…HW-8.
 - [ ] 3. P0 capture for the StickS3 path. Keep the `p3` build compiling and its behaviour
-  unchanged.
-  * **a.** In `firmware/src/imu_bmi270.*`:
+  unchanged. **Every P0 change is StickS3-only (`#if GS_P0` in `main.cpp`, header-only
+  `bmi270_fifo.h` / `bench_dump.h`).** Check for `p3`: preprocess `main.cpp` with
+  `-DGS_BOARD_P3` before and after and diff the tokens; the only differences so far are the
+  unused `SwingCapture::windowK0()` accessor (+4 bytes) and `b[0 ? 600 : 400]` / `int n`.
+  * Status: **a and b written, not yet built with PlatformIO** (registry blocked, step 4).
+    `main.cpp` and `imu_bmi270.cpp` pass `g++ -fsyntax-only -Wall -Wextra` for both boards
+    against throwaway stubs of the Arduino / ESP-IDF / M5Unified / ArduinoJson calls. New host
+    test `test_host/bmi270_test.cpp` (parser, ODR codes, readback check, dump + CRC32) runs in
+    `pytest sim/tests/test_firmware_host.py`.
+  * **a.** [x] In `firmware/src/imu_bmi270.*`:
     * read back every configuration register, including FIFO_CONFIG_0/1, PWR_CTRL and PWR_CONF;
       keep the bytes for the report (the brief's `actual_register_config`);
     * count I2C read failures, the FIFO high-water mark and the longest poll interval, and add
@@ -28,7 +36,7 @@ The Part 3 lighter-clamp study stays paused until this is done.
     * add a selectable ODR of 200 / 400 / 800 / 1600 Hz for bench runs only. The default stays
       1600 Hz (SR-1). Check the ODR codes against the datasheet; the register readback is the
       guard.
-  * **b.** Bench capture over USB for Gates A, B and D: a serial command such as
+  * **b.** [x] Bench capture over USB for Gates A, B and D: a serial command such as
     `bench <hz> <seconds>`.
     * It pauses swing capture and records the raw frames plus one record per poll (esp_timer µs,
       FIFO bytes, frames read, k) into PSRAM.

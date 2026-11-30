@@ -1,6 +1,6 @@
 # Work log: the hand-off file (rules in CLAUDE.md)
 
-Updated: 2026-11-30, cloud session (steps 3a–3c written; 3d next).
+Updated: 2026-11-30, cloud session (step 3 done; step 4 partly blocked; step 5 next).
 Base commit of the audit: `0470865`, re-checked at `a63b59f`.
 
 ## Current task
@@ -18,7 +18,7 @@ The Part 3 lighter-clamp study stays paused until this is done.
   exportable, INTERNAL_STATUS and temperature not read, stale `hand_mps` in doc 03's example.
 - [x] 2. `golf-swing-analyzer/docs/06_benchmark.md` v0.1: audit, feasibility matrix, the five
   conflicts, missing measurements (R-1…R-17) mapped to gates A–H and HW-1…HW-8.
-- [ ] 3. P0 capture for the StickS3 path. Keep the `p3` build compiling and its behaviour
+- [x] 3. P0 capture for the StickS3 path. Keep the `p3` build compiling and its behaviour
   unchanged. **Every P0 change is StickS3-only (`#if GS_P0` in `main.cpp`, header-only
   `bmi270_fifo.h` / `bench_dump.h`).** Check for `p3`: preprocess `main.cpp` with
   `-DGS_BOARD_P3` before and after and diff the tokens; the only differences so far are the
@@ -51,7 +51,11 @@ The Part 3 lighter-clamp study stays paused until this is done.
       (`session_id,swing_id,seq,t_sensor_us,t_host_us,ax_raw,…,gz_raw,flags`, raw counts, clip
       flags) plus a metadata JSON. Times come from seq and fs, not the row index.
     * Update `docs/03_interfaces.md` and `web/dev/tests.html` if they cover it.
-  * **d.** Host tool `sim/raw_report.py`. It parses bench dumps and app exports and reports:
+  * Added in c: `raw_begin` also carries `R_cs`, `mount_cal`, `lever` and `putt` (the mount
+    and lever the analysis used), so the app's JSON fills the brief's `R_club_sensor` and the
+    report re-analyses with the device's mount. Found by the report's round-trip test.
+  * **d.** [x] (`sim/raw_report.py`, `sim/tests/test_raw_report.py`: 7 tests, synthetic,
+    including a Node check that the app and the tool write identical CSV) Host tool `sim/raw_report.py`. It parses bench dumps and app exports and reports:
     * the measured rate, poll jitter, and gaps / loss %;
     * per-axis clipping and near-rail (≥ 95 % of full scale) counts, by sign, with the longest
       run;
@@ -63,6 +67,8 @@ The Part 3 lighter-clamp study stays paused until this is done.
 - [ ] 4. Run `python -m pytest sim/tests`, `python sim/compare_cpp.py --float --capture`, and
   `pio run -d firmware -e sticks3` and `-e p3`. A fresh environment needs `sim/setup_env.sh`,
   then `pip install ziglang platformio`.
+  * **Run 2026-11-30 (cloud):** `pytest sim/tests` 56 passed; `compare_cpp.py --float --capture`
+    ALL MATCH; `web/dev/tests.html` 13 of 13 (headless Chromium). `pio run`: not run (below).
   * **Blocked in the cloud (2026-11-30):** the Default environment's network policy refuses the
     PlatformIO registry (`api.registry.platformio.org`, `dl.registry.platformio.org`: proxy
     403), so `pio run` cannot install espressif32 6.12.0 here. pytest and compare_cpp still run.

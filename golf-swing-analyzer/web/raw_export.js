@@ -81,7 +81,13 @@
       handedness: swing ? swing.hand : null,
       mount_id: null,
       r_sensor_head_club_m: null,
-      R_club_sensor: null,
+      // row i = club axis i (x face normal, y, z shaft toward the butt) in sensor axes, so
+      // v_club = R v_sensor; nominal 60 deg roll unless mount_calibrated (SR-9)
+      R_club_sensor: Array.isArray(meta.R_cs) && meta.R_cs.length === 9
+        ? [meta.R_cs.slice(0, 3), meta.R_cs.slice(3, 6), meta.R_cs.slice(6, 9)] : null,
+      mount_calibrated: typeof meta.mount_cal === 'boolean' ? meta.mount_cal : null,
+      speed_lever_m: num(meta.lever),
+      putt_mode: typeof meta.putt === 'boolean' ? meta.putt : null,
       acc_range_g: num(meta.rng_a),
       gyro_range_dps: num(meta.rng_g),
       requested_odr_hz: num(meta.odr_req),

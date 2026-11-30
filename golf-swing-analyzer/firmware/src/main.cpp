@@ -60,6 +60,10 @@ SemaphoreHandle_t g_last_mtx = nullptr;
 int32_t g_win_k0 = 0;                // absolute sample index of the window's first sample
 int32_t g_last_k0 = 0;
 std::vector<swing::Gap> g_last_g;    // the last window's gaps (never a k array: memory)
+// mount and speed lever the analysis used (cur: set by analysisTask; last: the exported swing)
+double g_cur_R[3][3], g_last_R[3][3];
+double g_cur_lever = 0, g_last_lever = 0;
+bool g_cur_mcal = false, g_last_mcal = false, g_cur_putt = false, g_last_putt = false;
 // bench run state (P0 step b); the steps are in benchrun::step() above imuTask
 namespace benchrun {
 enum : int { Idle = 0, Requested, Running, Done, Resume };
@@ -175,8 +179,16 @@ void buildConfig(swing::Config& cfg) {
   cfg.hands_lever_m = g_set.lever[c] > 0 ? g_set.lever[c] : cp.lever_m;
   cfg.speed_rigid = app::kSpeedRigid;  // StickS3: accel clips on the shaft (SR-12) -> gyro model
   const bool putt = cp.putter || g_set.putt_mode;
+#if GS_P0
+  g_cur_mcal = g_set.mount_cal[c];
+  g_cur_putt = putt;
+#endif
   xSemaphoreGive(g_set_mtx);
   if (putt) cfg.applyPuttDefaults();
+#if GS_P0
+  memcpy(g_cur_R, cfg.R_cs, sizeof g_cur_R);
+  g_cur_lever = cfg.hands_lever_m;
+#endif
 }
 
 void sendStatus() {
@@ -465,6 +477,10 @@ void handleResult(const swing::Result& r, double fs) {
 #if GS_P0
   g_last_k0 = g_win_k0;
   g_last_g.assign(g_win_g.begin(), g_win_g.end());
+  memcpy(g_last_R, g_cur_R, sizeof g_last_R);
+  g_last_lever = g_cur_lever;
+  g_last_mcal = g_cur_mcal;
+  g_last_putt = g_cur_putt;
 #endif
   xSemaphoreGive(g_last_mtx);
 
@@ -666,9 +682,14 @@ void handleCommand(const char* text) {
         --n;
         n += snprintf(b + n, sizeof b - n,
                       ",\"k0\":%ld,\"odr_req\":%.0f,\"rng_g\":%.0f,\"rng_a\":%.0f,\"fw\":\"%s\","
-                      "\"regs\":\"%s\",\"gaps\":[",
+                      "\"regs\":\"%s\",\"mount_cal\":%s,\"lever\":%.4f,\"putt\":%s,\"R_cs\":[",
                       static_cast<long>(g_last_k0), app::kOdrNominal, app::kGyroRangeDps, app::kAccRangeG,
-                      app::kFwVersion, regs);
+                      app::kFwVersion, regs, g_last_mcal ? "true" : "false", g_last_lever,
+                      g_last_putt ? "true" : "false");
+        // R_cs row-major: row i = club axis i (x face normal, y, z shaft to butt) in sensor axes
+        for (int i = 0; i < 9; ++i)
+          n += snprintf(b + n, sizeof b - n, "%s%.5f", i ? "," : "", g_last_R[i / 3][i % 3]);
+        n += snprintf(b + n, sizeof b - n, "],\"gaps\":[");
         size_t shown = 0;
         for (const swing::Gap& g : g_last_g) {
           if (n + 40 >= static_cast<int>(sizeof b)) break;

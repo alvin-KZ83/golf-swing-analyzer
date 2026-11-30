@@ -46,7 +46,7 @@ the message is dropped. Metrics are re-sent on request (`sync`).
 | `swing` | After each detected swing | Swing record (§5) |
 | `feel` | [Part 2] The golfer answered the self-check question on the device | `id` (swing), `feel` (`good`/`off`), `match` (bool: feel agreed with the verdict) |
 | `cal` | Calibration progress | `step`, `ok`, `msg` |
-| `raw_begin` / `raw_end` | Around a binary raw-data message | `id`, `n` samples, `fs`, `lsb_g`, `lsb_a`, `fmt:"i16x6"`; [P0, StickS3 only] `k0`, `gaps`, `gaps_more`, `odr_req`, `rng_g`, `rng_a`, `fw`, `regs` (§3.1) |
+| `raw_begin` / `raw_end` | Around a binary raw-data message | `id`, `n` samples, `fs`, `lsb_g`, `lsb_a`, `fmt:"i16x6"`; [P0, StickS3 only] `k0`, `gaps`, `gaps_more`, `odr_req`, `rng_g`, `rng_a`, `fw`, `regs`, `R_cs`, `mount_cal`, `lever`, `putt` (§3.1) |
 | `log` | Diagnostics | `msg` |
 
 Binary payload (type 2) after `raw_begin`: `n` samples of 6 × int16
@@ -64,6 +64,8 @@ kept. On the StickS3, `raw_begin` also carries what is needed to keep device tim
 | `gaps_more` | Gaps left out because the message was full (0 normally) |
 | `odr_req`, `rng_g`, `rng_a` | Requested rate (Hz), gyro range (dps), accel range (g) |
 | `fw`, `regs` | Firmware version; register readback, e.g. `"00=24 02=00 21=01 40=ac …"` (hex) |
+| `R_cs`, `mount_cal` | The mount rotation the analysis used (9 numbers, row-major: row i = club axis i in sensor axes, as `swing_core.h`), and whether it came from the 2-pose calibration (SR-9) or is the nominal 60° roll |
+| `lever`, `putt` | The speed-model lever used (m; FR-11 fit or the default) and whether putt settings applied |
 
 The app (`web/raw_export.js`) writes two files per swing:
 * `golfsense_raw_<id>.csv`, the brief's raw format, one row per received sample:
@@ -76,7 +78,7 @@ The app (`web/raw_export.js`) writes two files per swing:
     firmware's clip test); bits 8–13 = the same axes near the rail (≥ 95 %, clipped samples
     included); bit 15 = first sample after a gap.
 * `golfsense_raw_<id>.json`, the metadata: the brief's fields (§11 there; unknown values are
-  `null`, never 0), a `raw` block (`k0`, `gaps`, `samples_lost`, LSB values, the time base and
+  `null`, never 0; `R_club_sensor` from `R_cs`), a `raw` block (`k0`, `gaps`, `samples_lost`, LSB values, the time base and
   the flag bits, clipped samples per axis and sign) and the swing record.
 
 Firmware without these fields (before P0, or the `p3` build) still exports: `seq` then counts

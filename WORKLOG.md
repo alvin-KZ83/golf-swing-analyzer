@@ -1,7 +1,7 @@
 # Work log: the hand-off file (rules in CLAUDE.md)
 
-Updated: 2026-11-30, cloud session. The desk work for the brief is done, except the firmware
-build, which this cloud environment cannot run (step 4).
+Updated: 2026-11-30, cloud session. **The desk work for the brief is done.** Everything left
+waits on the user (open questions below) or on the StickS3.
 
 ## Current task
 The brief's desk work for **Parts 1 and 2** (`sse-gl1-update.md`, StickS3 / BMI270): audit,
@@ -13,27 +13,22 @@ feasibility matrix, P0 capture tooling. Results are in `golf-swing-analyzer/docs
 - [x] 1. Firmware audit → doc 06 §2.
 - [x] 2. `docs/06_benchmark.md` v0.1.
 - [x] 3. P0 capture tooling (StickS3 only), a–d → doc 06 §6.
-- [ ] 4. Checks. Done 2026-11-30: `pytest sim/tests` 56 passed; `compare_cpp.py --float
-  --capture` ALL MATCH; `web/dev/tests.html` 13 of 13 (headless Chromium).
-  **Not done: `pio run -d firmware -e sticks3` and `-e p3`.** The Default cloud environment's
-  network policy refuses the PlatformIO registry (`api.registry.platformio.org`,
-  `dl.registry.platformio.org`: proxy 403). Build locally, or allow those hosts (open question).
-  After the first build, also answer doc 06 §2.1 from `.pio/libdeps/sticks3/M5Unified`: does
-  `M5.begin()` upload the BMI270 config blob, and does `M5.update()` read the IMU?
+- [x] 4. Checks (2026-11-30): `pytest sim/tests` 56 passed; `compare_cpp.py --float --capture`
+  ALL MATCH; `web/dev/tests.html` 13 of 13 (headless Chromium); `pio run -e sticks3` 941.2 kB /
+  38.9 kB and `-e p3` 766.7 kB / 34.5 kB. `p3` built at `a63b59f` and now: same sections except
+  4 bytes of code. M5Unified 0.3.0 source checked (doc 06 §2.1): it uploads the config blob;
+  `M5.update()` never touches the IMU.
+  * Builds ran in a new personal cloud environment, "golf-swing-analyzer" (the user approved it
+    on 2026-11-30). It allows the PlatformIO registry, and its setup script builds the venv
+    (`sim/setup_env.sh` + `pip install ziglang platformio`). That script ran by hand here and is
+    unproven until a fresh session starts on that environment.
 - [x] 5. STATUS, firmware README and doc 06 updated; this log trimmed.
 
-Next, all waiting on the user or hardware: the build (step 4), then the StickS3 day
-(STATUS "Next" 2: Gate A bench runs first, with `sim/raw_report.py`).
+Next: the StickS3 day (STATUS "Next" 2: Gate A bench runs first, with `sim/raw_report.py`).
 
 ## Notes for the next session
-* **Syntax check without PlatformIO** (what was used for P0): small stub headers for
-  `Arduino.h`, `ArduinoJson.h`, `esp_timer.h`, `esp_heap_caps.h` and `M5Unified.h` (only the
-  calls `main.cpp` and `imu_bmi270.cpp` make), then
-  `g++ -std=gnu++17 -fsyntax-only -Wall -Wextra -I <stubs> -I src -I lib/swing_core src/main.cpp`,
-  with and without `-DGS_BOARD_P3`. The stubs were scratch files and are not committed.
-* **`p3` unchanged check:** `g++ -E -P -DGS_BOARD_P3` on `main.cpp` before (`a63b59f`) and after,
-  split into tokens, diff. Expected differences only: `SwingCapture::windowK0()` + `win_k0_`,
-  `char b[GS_P0 ? 600 : 400]` and `[GS_P0 ? 900 : 200]` (= old sizes), `const int n` → `int n`.
+* **`p3` unchanged check:** build `-e p3` in a worktree of `a63b59f` and now, compare
+  `xtensa-esp32s3-elf-size -A` sections (today: `.flash.text` +4 bytes, the rest identical).
 * The firmware still reports version 0.4.0: `app::kFwVersion` is shared with `p3`, so a bump
   would change `p3`'s `hello` message (open question).
 
@@ -48,8 +43,6 @@ Written up in doc 06 §4. Nothing has been changed for them.
 
 ## Open questions for the user
 * Conflicts 2–5 above (and the plan for 1). They change the Part 1 and Part 2 design.
-* Cloud builds: allow `api.registry.platformio.org` and `dl.registry.platformio.org` (a
-  personal cloud environment for this repository), or build locally?
 * The raw export's `k0` / gaps / mount fields are StickS3-only, to keep `p3` unchanged. Should
   the `p3` build get them too (one `#if` in `main.cpp`)?
 * Bump the firmware version for P0 (shared with `p3`)?

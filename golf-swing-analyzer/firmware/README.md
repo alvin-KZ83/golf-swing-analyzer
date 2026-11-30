@@ -5,8 +5,8 @@ over **Bluetooth LE**. One source tree builds for two boards:
 
 | PlatformIO env | Board | IMU | Flash / static RAM |
 |----------------|-------|-----|--------------------|
-| `sticks3` (default) | M5Stack StickS3 (development) | BMI270 at 1.6 kHz, I2C | 938.8 kB / 38.4 kB |
-| `p3` | GolfSense product board (`docs/05_product_design.md`, netlist `hw/design.py`) | LSM6DSV320X at 1.92 kHz, SPI (8 MHz; 10 MHz max per DS14623) | 766.9 kB / 34.5 kB |
+| `sticks3` (default) | M5Stack StickS3 (development) | BMI270 at 1.6 kHz, I2C | 941.2 kB / 38.9 kB |
+| `p3` | GolfSense product board (`docs/05_product_design.md`, netlist `hw/design.py`) | LSM6DSV320X at 1.92 kHz, SPI (8 MHz; 10 MHz max per DS14623) | 766.7 kB / 34.5 kB |
 
 Board differences live in `src/board.h` (`board_sticks3.cpp`, `board_p3.cpp`),
 `src/app_config.h` (rates, scales, buffers, mount) and `src/display.h`; the rest is shared.
@@ -23,11 +23,11 @@ Board differences live in `src/board.h` (`board_sticks3.cpp`, `board_p3.cpp`),
 * **Not yet run on hardware** (no StickS3 yet). The device-specific parts below
   are written from the datasheet and library docs, and are the first things to
   check (design doc §8, HW tests).
-* **P0 capture tooling (2026-11-30, StickS3 only; `docs/06_benchmark.md` §6): not yet built
-  with PlatformIO.** It passed `g++ -fsyntax-only -Wall -Wextra` for both boards against stubs
-  of the Arduino, ESP-IDF, M5Unified and ArduinoJson calls. Its pure parts have a host test
+* **P0 capture tooling (2026-11-30, StickS3 only; `docs/06_benchmark.md` §6): builds**
+  (`sticks3` 941.2 kB flash / 38.9 kB RAM). Its pure parts have a host test
   (`test_host/bmi270_test.cpp`). The `p3` build is unchanged: every P0 change sits behind
-  `GS_P0` in `main.cpp` or in headers only the StickS3 build includes.
+  `GS_P0` in `main.cpp` or in headers only the StickS3 build includes (`p3`: 766.7 kB / 34.5 kB,
+  4 bytes of code more than before P0).
 
 ## Build and flash
 ```powershell
@@ -98,8 +98,7 @@ The `status` message also carries `i2c_err`, `junk`, `fifo_hwm`, `poll_max_ms`, 
 ## To check first on hardware
 | # | Item | Why |
 |---|------|-----|
-| 0 | P0 builds (`pio run`), and `p3` still builds | P0 has only been syntax-checked |
-| 1 | M5Unified's `begin()` has uploaded the BMI270 config and our register writes read back: the boot log line "BMI270 readback ok … (INTERNAL_STATUS 1)", or `regs`. Check the INTERNAL_STATUS code against the datasheet. Also check in the M5Unified 0.3.0 source whether `M5.update()` reads the IMU (a second bus owner) | Driver assumes M5Unified 0.3.0 loads the config blob (docs/06 §2.1) |
+| 1 | The BMI270 config blob loaded and our register writes read back: the boot log line "BMI270 readback ok … (INTERNAL_STATUS 1)", or `regs`. Check the INTERNAL_STATUS code against the datasheet | M5Unified 0.3.0 uploads the blob but only waits for INTERNAL_STATUS ≠ 0 (docs/06 §2.1) |
 | 2 | FIFO burst reads of up to 2 KB over `M5.In_I2C.readRegister`, and the partial-frame carry-over | HW-3; if reads are limited, read in chunks |
 | 3 | `odr_meas` in the status message ≈ 1600 ± 27 Hz; `bench 1600 30` with BLE connected: loss < 1 %, `i2c_err` and `junk` 0 (`raw_report.py bench`) | SR-4 calibration working; Gate A |
 | 4 | Sensor axes vs the case (HW-1); mount calibration removes the need to know them | Nominal mount assumes Y = shaft |

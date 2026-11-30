@@ -39,15 +39,21 @@ All file paths are relative to `golf-swing-analyzer/`.
   `imu_lsm6dsv320x.cpp` instead (`build_src_filter` in `platformio.ini`).
 * **Bus:** register reads and writes go straight through M5Unified's `M5.In_I2C` at 400 kHz,
   address 0x68 (`app::kImuAddr`, `app::kI2cHz`). No Bosch SensorAPI.
-* **Initialisation:** the driver assumes that `M5.begin()` (`firmware/src/board_sticks3.cpp`)
-  has uploaded the BMI270 configuration blob. **Not yet checked** in the M5Unified 0.3.0
-  source; it is "to check first" #1 in `firmware/README.md`. It needs the library sources from a
-  build, and this cloud environment cannot download them yet (§7).
+* **Initialisation:** the driver relies on `M5.begin()` (`firmware/src/board_sticks3.cpp`) to upload
+  the BMI270 configuration blob. **Checked in the M5Unified 0.3.0 source (2026-11-30, after the
+  first cloud build):** on the StickS3, `M5.begin()` calls `Imu.begin(&In_I2C)`, and
+  `BMI270_Class::begin()` (`src/utility/imu/BMI270_Class.inl`) soft-resets the chip, turns
+  advanced power save off, uploads `bmi270_config_file` through INIT_ADDR / INIT_DATA, sets
+  INIT_CTRL = 1, and waits for INTERNAL_STATUS to become non-zero. It does not check for
+  `init_ok` and ignores a timeout, so the driver's own INTERNAL_STATUS readback (P0) is the real
+  check. It also probes for a BMM150 on the BMI270's aux interface, which leaves the aux I2C
+  enabled; the FIFO does not include aux data (FIFO_CONFIG_1 bit 5 = 0).
 * **One owner of the bus:** `imuTask` (core 1, priority 5, `firmware/src/main.cpp`) does all
-  internal-I2C traffic: the FIFO every 4 ms, keys through `board::pollKeys()` → `M5.update()`
-  every 4th tick (~62 Hz), and the battery every 2500 ticks (~10 s). **Unknown:** whether
-  M5Unified 0.3.0's `M5.update()` also reads the IMU (a second owner, brief §3). Check it in the
-  same source.
+  internal-I2C traffic: the FIFO every 4 ms, the keys through `board::pollKeys()` → `M5.update()`
+  every 4th tick (~62 Hz), and the battery every 2500 ticks (~10 s). **Checked in the same
+  source:** `M5.update()` never touches the IMU, and on the StickS3 it reads the two keys from
+  GPIO 11 and 12, not over I2C. `IMU_Class` starts no task of its own. So the driver is the only
+  owner of the IMU.
 
 ### 2.2 Configuration
 Written by `Bmi270Fifo::begin()` (`firmware/src/imu_bmi270.cpp`). Register meanings are from
@@ -268,15 +274,14 @@ a second buffer in PSRAM; that is a P1 item.
 so the export fills the brief's `R_club_sensor` and `raw_report.py` re-analyses with the
 device's mount. Checks: `pytest sim/tests` 56 pass (the BMI270 host test and seven synthetic
 report tests among them); `compare_cpp.py --float --capture` all match; `web/dev/tests.html`
-13 of 13. **Not yet built with PlatformIO** (§7); `main.cpp` and `imu_bmi270.cpp` pass a
-`g++ -fsyntax-only -Wall -Wextra` check for both boards against stubs. For `p3`, the
-preprocessed `main.cpp` differs from before only by the unused `SwingCapture::windowK0()`
-accessor and two buffer declarations of the same size.
+13 of 13. Both firmwares build with PlatformIO (§7). For `p3`, the preprocessed `main.cpp`
+differs from before only by the unused `SwingCapture::windowK0()` accessor and two buffer
+declarations of the same size, and the built image differs by 4 bytes of code.
 
 ## 7. Open items for this document
-* The M5Unified 0.3.0 questions in §2.1 (config blob, whether `M5.update()` reads the IMU) need
-  the library source from a build. This cloud environment's network policy blocks the
-  PlatformIO registry (`api.registry.platformio.org`, `dl.registry.platformio.org`), so no
-  firmware build or library check has run here yet, P0 included.
+* Both builds now compile with P0 (2026-11-30, in a cloud environment that allows the
+  PlatformIO registry): `sticks3` 941.2 kB flash / 38.9 kB RAM; `p3` 766.7 kB / 34.5 kB, the
+  same sections as before P0 except 4 bytes of code (the `windowK0()` store). The M5Unified
+  questions of §2.1 are answered there.
 * Every Gate A–H measurement (§5.2) waits for the StickS3.
 * Conflicts 1–5 (§4): the user's decision.

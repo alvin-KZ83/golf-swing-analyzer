@@ -1,0 +1,141 @@
+"""Extract the M5GFX fonts the firmware uses into web/dev/m5fonts.json, so the
+device-screen mock (device.html) draws text with the device's real glyph bitmaps
+and advances: same pixels, same widths, same overflow.
+
+    python make_fonts.py <path to M5GFX/src/lgfx/Fonts>
+
+The Fonts folder comes with the firmware build (PlatformIO libdeps/<env>/M5GFX).
+Formats:
+  * Font2 (Font16.h): 16 rows, MSB-left bytes per row, width table includes +1 px spacing.
+  * Font4 (Font32rle.h), Font7 (Font7srle.h): 8-bit run-length encoded, row-major
+    over width x height; byte & 0x80 -> (byte & 0x7F) + 1 ink pixels, else byte + 1 blank.
+  * GFXFF free fonts (Adafruit GFX): bit-packed glyph bitmaps + glyph table
+    (offset, w, h, xAdvance, xOffset, yOffset), drawn from the baseline.
+"""
+from __future__ import annotations
+
+import json
+import re
+import sys
+from pathlib import Path
+
+DEFINES = {"TFT_ESPI_GRAVE_IS_DEGREE", "TFT_ESPI_FONT2_DOLLAR"}  # as set in Font16.h
+
+
+def preprocess(text: str) -> str:
+    out, stack = [], []
+    for line in text.splitlines():
+        s = line.strip()
+        if s.startswith("#ifdef") or s.startswith("#ifndef"):
+            name = s.split()[1]
+            on = (name in DEFINES) if s.startswith("#ifdef") else (name not in DEFINES or name.endswith("_H_"))
+            stack.append(on)
+            continue
+        if s.startswith("#else"):
+            stack[-1] = not stack[-1]
+            continue
+        if s.startswith("#endif"):
+            stack.pop()
+            continue
+        if all(stack):
+            out.append(re.sub(r"//.*", "", line))
+    return "\n".join(out)
+
+
+def arrays(text: str) -> dict[str, list[int]]:
+    res = {}
+    for m in re.finditer(r"(\w+)\s*\[[^\]]*\]\s*=\s*\{(.*?)\};", text, re.S):
+        nums = re.findall(r"0x[0-9A-Fa-f]+|-?\d+", m.group(2))
+        res[m.group(1)] = [int(n, 0) for n in nums]
+    return res
+
+
+def define(text: str, name: str) -> int:
+    return int(re.search(rf"#define {name}\s+(\d+)", text).group(1))
+
+
+def glyph(bits: list[int], w: int, h: int, adv: int, xo: int, yo: int) -> dict:
+    return {"w": w, "h": h, "adv": adv, "xo": xo, "yo": yo, "bits": "".join(map(str, bits))}
+
+
+def bitmap_font(path: Path, tag: str, rle: bool) -> dict:
+    t = preprocess(path.read_text(encoding="latin-1"))
+    a = arrays(t)
+    hgt, base, first = define(t, f"chr_hgt_{tag}"), define(t, f"baseline_{tag}"), define(t, f"firstchr_{tag}")
+    widths = a[f"widtbl_{tag}"]
+    glyphs = {}
+    for i, w in enumerate(widths):
+        code = first + i
+        data = a.get(f"chr_{tag}_{code:02x}") or a.get(f"chr_{tag}_{code:02X}")
+        if data is None:
+            continue
+        if rle:
+            px = []
+            for b in data:
+                px += [1] * ((b & 0x7F) + 1) if b & 0x80 else [0] * (b + 1)
+            px = (px + [0] * (w * hgt))[: w * hgt]
+        else:
+            bpr = len(data) // hgt
+            # the width table includes 1 px of spacing, which may lie past the stored bytes
+            px = [(data[y * bpr + x // 8] >> (7 - x % 8)) & 1 if x // 8 < bpr else 0
+                  for y in range(hgt) for x in range(w)]
+        glyphs[code] = glyph(px, w, hgt, w, 0, 0)
+    return {"kind": "bitmap", "height": hgt, "baseline": base, "glyphs": glyphs}
+
+
+def gfx_font(path: Path, name: str) -> dict:
+    t = path.read_text(encoding="latin-1")
+    bm = [int(n, 0) for n in re.findall(r"0x[0-9A-Fa-f]+",
+                                         re.search(rf"{name}Bitmaps\[\][^{{]*\{{(.*?)\}};", t, re.S).group(1))]
+    rows = re.findall(r"\{\s*(\d+),\s*(\d+),\s*(\d+),\s*(\d+),\s*(-?\d+),\s*(-?\d+)\s*\}",
+                      re.search(rf"{name}Glyphs\[\][^{{]*\{{(.*?)\}};", t, re.S).group(1))
+    first, last, yadv = (int(x, 0) for x in re.search(
+        rf"GFXfont {name}[^{{]*\{{[^,]*,[^,]*,\s*(0x[0-9A-Fa-f]+|\d+),\s*(0x[0-9A-Fa-f]+|\d+),\s*(\d+)", t).groups())
+    glyphs = {}
+    for i, (off, w, h, adv, xo, yo) in enumerate(rows):
+        off, w, h, adv, xo, yo = map(int, (off, w, h, adv, xo, yo))
+        bits = [(bm[(off * 8 + k) // 8] >> (7 - (off * 8 + k) % 8)) & 1 for k in range(w * h)]
+        glyphs[first + i] = glyph(bits, w, h, adv, xo, yo)
+    return {"kind": "gfx", "yAdvance": yadv, "glyphs": glyphs}
+
+
+def main():
+    src = Path(sys.argv[1])
+    fonts = {
+        "Font2": bitmap_font(src / "Font16.h", "f16", rle=False),
+        "Font4": bitmap_font(src / "Font32rle.h", "f32", rle=True),
+        "Font7": bitmap_font(src / "Font7srle.h", "f7s", rle=True),
+    }
+    for name in ("FreeSansBold9pt7b", "FreeSansBold12pt7b", "FreeSansBold18pt7b"):
+        fonts[name] = gfx_font(src / "GFXFF" / f"{name}.h", name)
+    out = Path(__file__).resolve().parent / "m5fonts.json"
+    out.write_text(json.dumps(fonts, separators=(",", ":")), encoding="utf-8")
+    # glyph metrics for the host build of ui.cpp (firmware/test_host/fake_m5), so its
+    # textWidth() returns what the device returns
+    hdr = ["// Generated by web/dev/make_fonts.py from the M5GFX font sources. Do not edit.",
+           "#pragma once", "#include <cstdint>", "struct FakeGlyph { uint8_t adv, w; int8_t xo; };"]
+    for k, f in fonts.items():
+        first = min(f["glyphs"])
+        last = max(f["glyphs"])
+        rows = []
+        for c in range(first, last + 1):
+            g = f["glyphs"].get(c)
+            rows.append("{%d,%d,%d}" % ((g["adv"], g["w"], g["xo"]) if g else (0, 0, 0)))
+        hdr.append(f"inline constexpr FakeGlyph k{k}Glyphs[] = {{{','.join(rows)}}};")
+        hdr.append(f"inline constexpr int k{k}First = {first}, k{k}Last = {last};")
+    fm = Path(__file__).resolve().parents[2] / "firmware" / "test_host" / "fake_m5" / "font_metrics.h"
+    fm.parent.mkdir(parents=True, exist_ok=True)
+    fm.write_text("\n".join(hdr) + "\n", encoding="utf-8", newline="\n")
+    print(f"-> {fm}")
+    for k, f in fonts.items():
+        g = f["glyphs"]
+        cap = g.get(ord("H")) or g.get(ord("8"))
+        capH = (cap["h"] if f["kind"] == "gfx" else
+                (lambda b, w, h: max((y for y in range(h) if "1" in b[y * w:(y + 1) * w]), default=0) -
+                 min((y for y in range(h) if "1" in b[y * w:(y + 1) * w]), default=0) + 1)(cap["bits"], cap["w"], cap["h"]))
+        print(f"{k:<20} {len(g):3d} glyphs, ink height of '{chr(ord('H') if ord('H') in g else ord('8'))}' {capH} px")
+    print(f"-> {out} ({out.stat().st_size // 1024} KB)")
+
+
+if __name__ == "__main__":
+    main()

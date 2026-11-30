@@ -1,0 +1,228 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>GolfSense tests</title>
+  <style>
+    :root { color-scheme: light; --surface: #fcfcfb; --ink: #0b0b0b; --ink-2: #52514e; --grid: #e1e0d9; }
+    body { background: var(--surface); color: var(--ink); font: 14px system-ui, -apple-system, "Segoe UI", sans-serif; margin: 16px; }
+    table { border-collapse: collapse; font-variant-numeric: tabular-nums; }
+    th, td { padding: 4px 8px; border-bottom: 1px solid var(--grid); text-align: left; vertical-align: top; }
+    .PASS { color: #006300; font-weight: 700; } .FAIL { color: #b00020; font-weight: 700; } .INFO { color: var(--ink-2); font-weight: 700; }
+    iframe { border: 1px solid var(--grid); }
+  </style>
+</head>
+<body>
+  <h1>GolfSense presentation tests (Part 2)</h1>
+  <p id="summary">running…</p>
+  <table><thead><tr><th>Req</th><th>Test</th><th>Result</th><th>Detail</th></tr></thead><tbody id="out"></tbody></table>
+  <h2>UX-3 success rate, simulated learner population</h2>
+  <table><thead><tr><th>Club</th><th>Mean in-zone % per session (1 → 8)</th><th>Learner-sessions in 50–80 %</th><th>First 10 swings</th></tr></thead><tbody id="ux3"></tbody></table>
+  <h2>One learner (demo history), for illustration</h2>
+  <table><thead><tr><th>Session</th><th>Club</th><th>Swings</th><th>In zone</th><th>Tempo zone at end</th><th>Face zone at end</th></tr></thead><tbody id="ux3one"></tbody></table>
+  <h2>App under test (375 px wide)</h2>
+  <iframe id="app" width="375" height="760" title="app under test"></iframe>
+  <script src="../feedback.js"></script>
+  <script>
+  const FB = window.GSFeedback;
+  const results = [];
+  window.TEST_RESULTS = results;
+  function rep(req, name, ok, detail) {
+    results.push({ req, name, result: ok === null ? 'INFO' : ok ? 'PASS' : 'FAIL', detail });
+    const tr = document.createElement('tr');
+    tr.innerHTML = `<td>${req}</td><td>${name}</td><td class="${ok === null ? 'INFO' : ok ? 'PASS' : 'FAIL'}">${ok === null ? 'INFO' : ok ? 'PASS' : 'FAIL'}</td><td>${detail}</td>`;
+    document.getElementById('out').appendChild(tr);
+  }
+  const csv = async (u) => (await (await fetch(u, { cache: 'no-store' })).text()).trim().split(/\r?\n/);
+
+  // ---- WCAG contrast
+  function lum(hex) {
+    const c = hex.replace('#', '').match(/../g).map((h) => parseInt(h, 16) / 255)
+      .map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
+    return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+  }
+  function contrast(a, b) { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); }
+  function mix(a, b, t) {  // t of colour a over colour b, in sRGB (as color-mix in srgb)
+    const pa = a.replace('#', '').match(/../g).map((h) => parseInt(h, 16));
+    const pb = b.replace('#', '').match(/../g).map((h) => parseInt(h, 16));
+    return '#' + pa.map((v, i) => Math.round(v * t + pb[i] * (1 - t)).toString(16).padStart(2, '0')).join('');
+  }
+  function toHex(css) {
+    css = css.trim();
+    if (css.startsWith('#')) return css.length === 4 ? '#' + [...css.slice(1)].map((c) => c + c).join('') : css.slice(0, 7);
+    const m = css.match(/\d+(\.\d+)?/g);
+    return '#' + m.slice(0, 3).map((v) => Math.round(+v).toString(16).padStart(2, '0')).join('');
+  }
+
+  async function run() {
+    // ---------------- UX-11: JS twin reproduces the C++ verdicts
+    const input = await csv('fb_in.csv');
+    const expected = (await csv('fb_expected.csv')).slice(1);
+    const zones = {};
+    let mism = 0, first = '';
+    input.forEach((line, i) => {
+      const [club, kind, ratio, face, impact] = line.split(',');
+      zones[club] = zones[club] || FB.initState(kind);
+      const v = FB.judge(zones[club], +ratio, +face, impact === '1');
+      FB.update(zones[club], v);
+      const [ein, ecue, etw, efw] = expected[i].split(',');
+      const ok = (v.inZone ? '1' : '0') === ein && v.cue === ecue &&
+        Math.abs(zones[club].tempoW - +etw) < 1e-12 && Math.abs(zones[club].faceW - +efw) < 1e-12;
+      if (!ok) { mism++; if (!first) first = `swing ${i + 1}: js ${v.inZone ? 1 : 0},${v.cue},${zones[club].tempoW},${zones[club].faceW} vs c++ ${expected[i]}`; }
+    });
+    rep('UX-11', 'JS and C++ give the same verdict and zone widths', mism === 0,
+      `${input.length} swings, ${mism} mismatches ${first}`);
+
+    // ---------------- UX-3: success rate per session, over a population of simulated learners
+    // (sim/study_feedback.py --export: every swing through the full sensor chain). A single
+    // learner cannot test this: with 12 putts a session, even an ideal controller lands
+    // outside 50-80 % in about 1 session in 4 (binomial noise). So: (a) the population mean
+    // of every session is 55-75 %, (b) the share of learner-sessions inside 50-80 % is
+    // >= 90 % of what an ideal controller (fixed 65 % chance) would reach.
+    const pop = await csv('fb_pop.csv');
+    const popExp = await (await fetch('fb_pop_expected.json', { cache: 'no-store' })).json();
+    const zp = {}, cells = {}, firstHits = { driver: [], putter: [] }, seen = {};
+    let popHits = 0;
+    pop.slice(1).forEach((line) => {
+      const [l, s, club, kind, ratio, face, impact] = line.split(',');
+      const key = l + '|' + club;
+      zp[key] = zp[key] || FB.initState(kind);
+      const v = FB.judge(zp[key], +ratio, +face, impact === '1');
+      FB.update(zp[key], v);
+      const c = (cells[`${l}|${s}|${club}`] = cells[`${l}|${s}|${club}`] || { s: +s, club, n: 0, h: 0 });
+      c.n++; c.h += v.inZone ? 1 : 0; popHits += v.inZone ? 1 : 0;
+      seen[key] = (seen[key] || 0) + 1;
+      if (seen[key] <= 10) firstHits[club].push(v.inZone ? 1 : 0);
+    });
+    const binom = (n, p) => { let t = 0; for (let k = 0; k <= n; k++) { if (k / n < 0.5 || k / n > 0.8) continue; let c = 1; for (let i = 0; i < k; i++) c = c * (n - i) / (i + 1); t += c * p ** k * (1 - p) ** (n - k); } return t; };
+    const popRes = {};
+    let ux3ok = true, parity = popHits === popExp.in_zone;
+    for (const club of ['driver', 'putter']) {
+      const cl = Object.values(cells).filter((c) => c.club === club);
+      const means = [];
+      for (let s = 0; s < 8; s++) { const r = cl.filter((c) => c.s === s).map((c) => c.h / c.n); means.push(r.reduce((a, b) => a + b, 0) / r.length); }
+      const share = cl.filter((c) => c.h / c.n >= 0.5 && c.h / c.n <= 0.8).length / cl.length;
+      const ideal = cl.reduce((a, c) => a + binom(c.n, 0.65), 0) / cl.length;
+      const f10 = firstHits[club].reduce((a, b) => a + b, 0) / firstHits[club].length;
+      popRes[club] = { means, share, ideal, rel: share / ideal, f10 };
+      ux3ok = ux3ok && means.every((m) => m >= 0.55 && m <= 0.75) && share / ideal >= 0.9;
+      parity = parity && means.every((m, i) => Math.abs(m - popExp[club].mean_by_session[i]) < 1e-12);
+      document.getElementById('ux3').insertAdjacentHTML('beforeend',
+        `<tr><td>${club}</td><td>${means.map((m) => `<span class="${m >= 0.55 && m <= 0.75 ? 'PASS' : 'FAIL'}">${(100 * m).toFixed(0)}</span>`).join(' · ')}</td>` +
+        `<td>${(100 * share).toFixed(0)} % (ideal ${(100 * ideal).toFixed(0)} %, ratio ${(share / ideal).toFixed(2)})</td><td>${(100 * f10).toFixed(0)} %</td></tr>`);
+    }
+    window.UX3 = popRes;
+    rep('UX-3', 'Adaptive zones: session success 55–75 % on average, learner-sessions in 50–80 % as often as an ideal controller',
+      ux3ok, `${popExp.learners} learners, ${pop.length - 1} swings; driver ratio ${popRes.driver.rel.toFixed(2)}, putter ${popRes.putter.rel.toFixed(2)}; first 10 swings ${(100 * popRes.driver.f10).toFixed(0)} % / ${(100 * popRes.putter.f10).toFixed(0)} %`);
+    rep('UX-11', 'JS and C++ agree over the whole population', parity,
+      `${popHits} vs ${popExp.in_zone} swings in the zone; per-session means ${parity ? 'identical' : 'differ'}`);
+
+    // one learner (the demo history), for illustration only
+    const hist = await (await fetch('../demo_history.json')).json();
+    const z2 = {};
+    const per = {};
+    const order = Object.fromEntries(hist.sessions.map((s, i) => [s.id, i]));
+    hist.swings.slice().sort((a, b) => order[a.session] - order[b.session] || a.ts - b.ts).forEach((r) => {
+      const kind = FB.kindOf(r);
+      z2[r.club] = z2[r.club] || FB.initState(kind);
+      const v = FB.judge(z2[r.club], r.tempo.ratio, r.face.angle_deg, r.impact);
+      FB.update(z2[r.club], v);
+      const k = r.session + '|' + r.club;
+      per[k] = per[k] || { s: order[r.session] + 1, club: r.club, n: 0, hit: 0 };
+      per[k].n++; per[k].hit += v.inZone ? 1 : 0;
+      per[k].tw = z2[r.club].tempoW; per[k].fw = z2[r.club].faceW;
+    });
+    let out = 0;
+    const rows = Object.values(per).sort((a, b) => a.s - b.s || a.club.localeCompare(b.club));
+    rows.forEach((p) => {
+      const pct = (100 * p.hit) / p.n;
+      if (pct < 50 || pct > 80) out++;
+      document.getElementById('ux3one').insertAdjacentHTML('beforeend',
+        `<tr><td>${p.s}</td><td>${p.club}</td><td>${p.n}</td><td>${pct.toFixed(0)} %</td><td>±${p.tw.toFixed(3)}</td><td>±${p.fw.toFixed(2)}°</td></tr>`);
+    });
+    window.UX3one = rows.map((p) => ({ s: p.s, club: p.club, pct: Math.round((100 * p.hit) / p.n), tw: +p.tw.toFixed(3), fw: +p.fw.toFixed(2) }));
+    rep('UX-3', 'One learner (demo history), for illustration', null, `${rows.length - out} of ${rows.length} session×club cells inside 50–80 %`);
+
+    // ---------------- UX-2 / UX-8: one message, short club-language cues
+    const long = Object.entries(FB.CUES).filter(([, t]) => t.split(/\s+/).length > 6);
+    const body = Object.values(FB.CUES).filter((t) => /\b(wrist|elbow|hip|shoulder|arm|knee)s?\b/i.test(t));
+    rep('UX-8', 'Cues ≤ 6 words, no body-part language (external focus)', !long.length && !body.length,
+      Object.values(FB.CUES).map((t) => `“${t}”`).join(', '));
+    const st = FB.initState('full');
+    st.tempoW = 0.30; st.faceW = 4.0;
+    const v1 = FB.judge(st, 2.5, 7, true); // tempo 1.67 widths out, face 1.75 widths out -> face wins
+    const v2 = FB.judge(st, 2.4, 5, true); // tempo 2.0 widths out -> tempo
+    rep('UX-2', 'The metric furthest outside its zone gives the single cue', v1.cue === 'face_open' && v2.cue === 'tempo_low',
+      `(2.5, 7°) → ${v1.cue}; (2.4, 5°) → ${v2.cue}`);
+
+    // ---------------- app in an iframe: UX-9, UX-1, UX-10
+    const frame = document.getElementById('app');
+    await new Promise((res) => { frame.onload = res; frame.src = '../index.html?test=1'; });
+    const w = frame.contentWindow, d = frame.contentDocument;
+    await new Promise((res) => setTimeout(res, 300));
+    const T = w.GS_TEST;
+
+    // UX-9 contrast, both themes
+    for (const theme of ['light', 'dark']) {
+      d.documentElement.setAttribute('data-theme', theme);
+      const cs = w.getComputedStyle(d.documentElement);
+      const tok = (n) => toHex(cs.getPropertyValue(n));
+      const surf = tok('--surface'), page = tok('--page');
+      const pairs = [
+        ['--ink on surface', tok('--ink'), surf, 4.5], ['--ink-2 on surface', tok('--ink-2'), surf, 4.5],
+        ['--ink-2 on page', tok('--ink-2'), page, 4.5], ['--text-3 on surface (small text)', tok('--text-3'), surf, 4.5],
+        ['--muted dot on surface (graphic)', tok('--muted'), surf, 3.0],
+        ['--ink on good banner', tok('--ink'), mix(tok('--good'), surf, 0.16), 4.5],
+        ['--ink on warning banner', tok('--ink'), mix(tok('--warning'), surf, 0.22), 4.5],
+        ['--ink-2 on good banner', tok('--ink-2'), mix(tok('--good'), surf, 0.16), 4.5],
+        ['button text on accent fill', tok('--accent-ink'), tok('--accent-bg'), 4.5],
+        ['series mark on surface (graphic)', tok('--series'), surf, 3.0],
+        ['good dot on surface (graphic)', tok('--good'), surf, 3.0],
+      ];
+      const fails = pairs.map(([n, a, b, min]) => [n, contrast(a, b), min]).filter(([, c, min]) => c < min);
+      rep('UX-9', `Contrast, ${theme} theme`, fails.length === 0,
+        pairs.map(([n, a, b, min]) => `${n} ${contrast(a, b).toFixed(2)}${contrast(a, b) < min ? ' ✗' : ''}`).join(' · '));
+    }
+    d.documentElement.removeAttribute('data-theme');
+
+    // load history (7 past sessions) + replay session 8 live, timing each new swing (UX-10)
+    const live = T.loadHistory(hist, { noStore: true });
+    T.newSession(live.id);
+    const queue = hist.swings.filter((r) => r.session === live.id);
+    let worst = 0;
+    for (const r of queue) {
+      const t0 = performance.now();
+      T.ingest(r, 'test', { session: live.id, live: true });
+      worst = Math.max(worst, performance.now() - t0);
+    }
+    rep('UX-10', 'Now view update after a swing < 50 ms', worst < 50, `worst ${worst.toFixed(1)} ms over ${queue.length} swings`);
+
+    // UX-1: glanceable verdict and hero
+    const hero = d.querySelector('.hero-value');
+    const heroPx = parseFloat(w.getComputedStyle(hero).fontSize);
+    const banner = d.getElementById('banner');
+    const hasIcon = !!banner.querySelector('svg'), words = banner.textContent.trim();
+    rep('UX-1', 'Hero tempo ≥ 56 px at phone width', heroPx >= 56, `${heroPx} px`);
+    rep('UX-1', 'Verdict = icon + words + status colour', hasIcon && words.length > 3 && /good|warning/.test(banner.className),
+      `“${words}” class=${banner.className}`);
+
+    // UX-10: Progress with ~2000 swings
+    const big = [];
+    for (let k = 0; k < 6; k++) hist.swings.forEach((r) => big.push({ ...r, id: r.id + 1000 * (k + 1), session: r.session + '-' + k, ts: r.ts + k * 86400 * 60 }));
+    big.forEach((r) => T.ingest(r, 'perf', { session: r.session, noStore: true }));
+    T.recomputeZones();
+    const t1 = performance.now();
+    T.showTab('progress');
+    const tp = performance.now() - t1;
+    rep('UX-10', 'Progress view renders < 300 ms', tp < 300, `${tp.toFixed(0)} ms with ${T.state.all.length} swings`);
+    T.showTab('now');
+
+    const nf = results.filter((r) => r.result === 'FAIL').length;
+    document.getElementById('summary').textContent = `${results.length} checks, ${nf} failed`;
+    window.TESTS_DONE = true;
+  }
+  run().catch((e) => { document.getElementById('summary').textContent = 'ERROR ' + e.stack; window.TESTS_DONE = true; window.TEST_ERROR = String(e.stack); });
+  </script>
+</body>
+</html>

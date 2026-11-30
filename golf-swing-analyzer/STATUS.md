@@ -1,0 +1,129 @@
+# Status — 2026-11-30
+
+## Decisions from the user (recorded in doc 01, header and §9)
+Android → BLE + Web Bluetooth · **shaft clamp directly below the grip**
+(commercial; butt end rejected) · right-handed for now · revised PR-7 approved ·
+no StickS3 yet (keep iterating in simulation) · Part 2 choices kept as they are ·
+**Part 3: camera dropped for now, keep it simple** · clamp packaging: hidden torsion bar
+chosen 2026-11-30, then found not buildable; side module confirmed the same day, then found not
+to close when laid out (clamp concept open: the user's decision).
+
+## Where things stand
+| Part | State |
+|------|-------|
+| Part 1 design | **v0.3** in `docs/01_design_requirements.md`; iterations in `docs/02_iteration_log.md` |
+| Part 1 simulation | 31 pytest tests pass. v0.3 meets every requirement for beginner / female 15 hcp / average male (driver ≤ ≈ 100 mph, irons ≤ ≈ 75 mph). Tempo is accurate at every speed |
+| C++ analysis | Matches Python on 14 test recordings (double, float, streaming capture) |
+| **Part 2 design** | **v0.3** in `docs/04_presentation_design.md`: coverage zones, one cue per swing, 3 feedback modes, phone and device screens. All checks pass (§8 there) |
+| Firmware | Two builds from one source tree via a board layer (`board.h`):<br>• `sticks3` (M5Unified): 938.8 kB flash, 38.4 kB RAM;<br>• `p3` (product board: LSM6DSV320X driver, ST7789 via M5GFX, power management): 766.9 kB, 34.5 kB RAM.<br>Zones, feedback modes and the screen are in both. **Neither has run on hardware yet** |
+| Web app | Now / Session / Progress / Setup, with the demo history. The Web Bluetooth path is untested without a sensor |
+| **Part 3 design** | **v0.5**, with v0.6 in progress (clamp redesign, snap fits), in `docs/05_product_design.md`. Clip unit, 52 × 25 × 13.7 mm, 22.8 g with the v0.3 band in the CAD (the side module would have made it 35.9 g):<br>• ESP32-S3-MINI-1-N4R2;<br>• LSM6DSV320X at 1.92 kHz;<br>• ER-TFT1.14-2 screen (same panel type as Part 2);<br>• 502030 cell, 250 mAh;<br>• MCP73831 charger with load sharing;<br>• RT9080 LDO;<br>• USB-C.<br>Clamp: lined V-groove + strap, fits 12.5–16.5 mm shafts; **the tensioning mechanism is open again** (torsion bar not buildable, side module does not close). The CAD still shows the v0.3 band. Electronics as code in `hw/`: netlist, design-rule check, BOM, schematic sheets, and a **KiCad schematic** (`hw/kicad/`). **KiCad 10 is installed: its ERC passes with 0 violations and its own netlist matches the design.** The module uses its real pads. The display and IMU are checked against their datasheets. Concept CAD and STLs in `sim/out/cad/`. **No PCB or hardware yet** |
+
+## Part 3 checks (virtual)
+* `hw/check.py`: 13 electrical rules pass, with one written waiver: the display's
+  3.3 V operating max vs the 3.37 V rail (R-P11). Real bugs found and fixed:
+  * v0.2: the charger's 5 V status output would have driven a 3.6 V GPIO;
+  * v0.2: the backlight was driven straight from a GPIO;
+  * v0.3 (found from the datasheet in v0.5): R11 = 10 Ω would have driven the 20 mA-max
+    backlight LED at up to 46 mA. Now 24 Ω, and checked by E13.
+* **Display datasheet (v0.5):** the FPC pin order assumed before was wrong at all 8 pins.
+  It is now corrected in `hw/design.py`.
+* **IMU datasheet DS14623 (v0.5):**
+  * pins, supplies and the SPI limit match the design;
+  * it exposed two wake-on-motion firmware bugs, both fixed. The threshold was 4× too
+    sensitive (31 mg, not 125 mg), and the accelerometer stayed in high-performance mode,
+    which gave ~40 days of standby. It now uses low-power mode 1 at 15 Hz.
+* **KiCad 10 (v0.5):**
+  * the first ERC found that KiCad could not open the file, plus 4 pin-type errors and a
+    missing footprint;
+  * all fixed: **ERC 0 violations**, KiCad's netlist = `design.py`, ESP32 pads = KiCad's
+    symbol (65).
+* `sim/product_cad.py`:
+  * fits every shaft from 12.5 to 16.5 mm with no clashes;
+  * antenna keep-out clear;
+  * mass and inertia computed;
+  * STL and drawings written.
+* `sim/study_product.py`, with the chosen parts:
+  * clamp force: 381 N normal force needed. With friction on the shaft modelled, the v0.6 strap needs 140 N at the lever end (`clamp_mech.py` D). With the side module's own mass added: 315 N instead of 191 N for the worst target golfer, 272 N at the cam vs a 242 N cap;
+  * liner modes ≥ 691 Hz;
+  * swing weight −0.9 to −1.4 points;
+  * battery 5.6 h typical / 2.7 h worst, standby ~235 days (display and IMU currents now from their datasheets);
+  * memory 1.29 MB of 2 MB.
+* Accuracy with the product IMU: every Part 1 requirement passes for every golfer
+  and club, except the face angle for scratch/tour drivers (2.05–2.24°, marginal).
+* KiCad: `hw/kicad_export.py` re-reads the generated schematic. Its connectivity matches the netlist (34 nets); every pin is labelled or flagged; no symbols overlap. It then runs KiCad's ERC and netlist export.
+* Product firmware:
+  * the FIFO assembler host test passes;
+  * measured analysis memory is 1.64 MB of the 2 MB PSRAM (budget 1.7 MB);
+  * both builds compile;
+  * the screen draw calls are still identical (D-5).
+* **Clamp mechanism (v0.6, `sim/clamp_mech.py`):**
+  * detailing showed the v0.3 band + lever **cannot be built**: the spring needs ~720 N·mm
+    (Ø9 × 23 mm, not the 3 × 5.5 mm housing drawn), the band holes tear out, and the
+    stainless band bends permanently on small shafts;
+  * **friction on the shaft (capstan):** while the lever closes, the strap slides round the
+    shaft and its tension falls off from the lever end (to 26–56 % at the far end). The clamp
+    needs 140 N at the lever end (+10 % → 154 N), not 99 N, and the springs must sit at the
+    lever end;
+  * **the hidden torsion bar (chosen 2026-11-30) cannot be built:** lever end overloaded
+    (899 N) with the spring at the far end; bent ends at 2381 MPa vs 1618 MPa allowed; with
+    the lever on the arm, the bar would reach 106 % of Sut;
+  * **side module:** sized with the cam at the strap's entry it needed two Ø7.3 × 18.1 mm springs.
+    **Laid out, it does not close** (`clamp_mech.py` F): the strap arrives 34–47° off the springs,
+    so a roller turns it and the cam grips further on. That leaves 165 N needed at the cam and no
+    2- or 4-spring set that fits. Its ~13 g sit ~21 mm from the shaft axis: unit 35.9 g (limit 30),
+    clamp load ×1.65, 272 N at the cam vs a 242 N cap. An estimate settles only with friction ~1.0;
+  * the buckle search now applies the thumb limit before picking the spring (bug fix).
+    The CAD still shows the v0.3 band.
+* **Snap fits (v0.6):** 4 hooks, 1.33 % strain (1.5 % allowed), retention 183 N; checked
+  for clashes in CAD, including while snapping in.
+* `pytest sim/tests`: 48 pass.
+## Part 2 checks (all in the virtual environment)
+* `web/dev/tests.html`: 12 checks pass.
+  * UX-3 on 120 simulated learners.
+  * JS = C++ on 38,400 swings.
+  * Contrast in both themes, timing, DOM.
+* `web/dev/device.html`: 7 checks pass.
+  * 25 StickS3 screen states drawn with the real M5GFX glyphs: nothing clipped or
+    overlapping, contrast ≥ 4.66 : 1, verdict 18 px, tempo 46 px.
+  * `ui.cpp` built on the PC draws the identical 1,201 calls.
+* `sim/study_feedback.py`: zone controller variants scored on the population
+  (v0.2 step controller vs v0.3 coverage zones).
+
+## Next
+1. **Part 3 → v0.6** (doc 05 §11):
+   * **Clamp: the user's decision (R-P13).** Neither the torsion bar nor the side module works
+     with today's assumptions. Options: measure liner and strap friction and the strap's stretch
+     first (HW-P9); a lighter clamp close to the shaft; or revisit P3-2's 2× impact margin or
+     P3-4's 30 g. Snap fits are done.
+   * In KiCad 10:
+     * choose a top-contact 8-pin FPC connector (R-P12);
+     * lay out the PCB.
+   * Print a prototype; run HW-P9 (strap) first, then HW-P1/P2/P4.
+   * First boards: flash `p3`, then check `WHO_AM_I`, the FIFO tags, display offset,
+     backlight, battery cut-off and wake-up.
+2. **When the StickS3 arrives:**
+   * Flash it and run the "to check first" list in `firmware/README.md` and the
+     hardware tests HW-1…HW-8 (design §8).
+   * Check the screen outdoors at 40 cm (P2-N3).
+   * Re-fit the speed lever against a launch monitor (FR-11) and the impact
+     thresholds (HW-7); feed both back into the simulator.
+   * Re-run `study_feedback.py` on real session logs (P2-N1).
+
+## How to re-run the checks
+* Project folder: `C:\Users\alvin\Downloads\diy-work` (moved 2026-11-29). Preview server config: `.claude/launch.json` (recreated).
+* Python venv (temp folder, may be cleared): rebuild with
+  `sim/setup_env.ps1 -VenvPath C:\venvs\golfsim`, then
+  `pip install ziglang platformio manifold3d trimesh kiutils`.
+* PlatformIO keeps its toolchains in `C:\Users\alvin\.platformio`.
+* KiCad 10.0.8 is installed per user at `%LOCALAPPDATA%\Programs\KiCad\10.0` (winget `KiCad.KiCad`).
+  `hw/kicad_export.py` finds `kicad-cli` there, or through the `KICAD_CLI` variable.
+  KiCad's default global library tables were copied to `%APPDATA%\kicad\10.0`.
+* Part 1: `python -m pytest sim/tests`; `python sim/compare_cpp.py --float --capture`.
+* Part 3: `python sim/clamp_mech.py` (clamp mechanism, strap friction, torsion-bar and side-module checks, snap fits; ~1 min); `python hw/check.py`; `python hw/kicad_export.py`; firmware `pio run -d firmware -e p3` (and `-e sticks3`); `python sim/product_cad.py` (seconds), then `python sim/study_product.py`
+  (≈ 3 min; `--skip-imu` for the quick part).
+* Part 2:
+  * `python sim/export_feedback_vectors.py` and `python sim/export_device_log.py`;
+  * `python sim/study_feedback.py --export` (≈ 50 min the first time, cached
+    afterwards);
+  * then serve `web/` and open `/dev/tests.html` and `/dev/device.html`.

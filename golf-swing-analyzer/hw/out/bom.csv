@@ -1,0 +1,27 @@
+refs,qty,value,mpn,maker,lcsc,package,source,note
+BT1,1,"LiPo 3.7 V 250 mAh, with PCM",LP502030JH+PCM,Jauch,,5x20x30 mm,DS,
+C1 C8 C9 C11,4,1uF,C 0402 1uF,any,,0402,-,EN delay (Espressif HW guide); LDO input; LDO output; display VCC
+C2,1,10uF,C 0402 10uF,any,,0603,-,module bulk
+C3 C4 C5 C10,4,100nF,C 0402 100nF,any,,0402,-,ADC hold; IMU VDD; IMU VDDIO; module decoupling
+C6 C7,2,4.7uF,C 0402 4.7uF,any,,0603,-,charger input; charger output
+D1,1,"Schottky 1 A, low leakage",PMEG2010AEH,Nexperia,,SOD-123F,A,
+D2,1,"Schottky, small signal",BAT54,Nexperia,,SOT-23,A,
+J1,1,USB-C receptacle 16P,TYPE-C-31-M-12,HRO,C165948,SMD 8.94x7.35,DS,
+J2,1,1.14in IPS 135x240 (ER-TFT1.14-2) FPC 8P,ER-TFT1.14-2 + FPC 8P 0.5 mm top contact,EastRising,,FPC 8P 0.5 mm,DS,
+Q1,1,"P-MOSFET, load switch",DMG2305UX,Diodes,,SOT-23,A,
+Q2,1,"P-MOSFET, backlight switch",DMG2305UX,Diodes,,SOT-23,A,
+R1 R10,2,10k,R 0402 10k,any,,0402,-,EN pull-up; charge-status pull-up (with D2)
+R11,1,24R,R 0402 24R,any,,0402,-,"backlight LED current: 12.5 mA typ, <= 19.6 mA worst (LED max 20 mA, E13)"
+R2 R3,2,5.1k,R 0402 5.1k,any,,0402,-,USB-C sink (Rd)
+R4,1,4.7k,R 0402 4.7k,any,,0402,-,charge current = 1000 V / R (kOhm) mA -> 213 mA
+R5 R8 R9 R12,4,100k,R 0402 100k,any,,0402,-,Q1 gate pull-down (AN1149); USB sense bottom; USB sense top; backlight off by default (PWM low = on)
+R6 R7,2,1M,R 0402 1M,any,,0402,-,battery divider bottom; battery divider top
+SW1,1,"KEY1 (front), tact SMD",tact switch 4x3 mm SMD,any,,SMD 4x3,A,
+SW2,1,"KEY2 (side), tact SMD side-push",tact switch side-push SMD,any,,SMD side,A,
+TP1,1,test pad BOOT,-,-,,pad 1 mm,-,
+TP2,1,test pad GND,-,-,,pad 1 mm,-,
+U1,1,ESP32-S3-MINI-1-N4R2,ESP32-S3-MINI-1-N4R2,Espressif,,module 15.4x20.5x2.4,DS,
+U2,1,LSM6DSV320X,LSM6DSV320XTR,ST,,LGA-14L 2.5x3x0.83,DS,
+U3,1,"LDO 3.3 V 600 mA, Iq 2 uA",RT9080-33GJ5,Richtek,C841192,TSOT-23-5,DS,
+U4,1,Li-ion charger 4.20 V,MCP73831T-2ACI/OT,Microchip,,SOT-23-5,DS,
+U5,1,USB ESD,USBLC6-2SC6,ST,,SOT-23-6,A,

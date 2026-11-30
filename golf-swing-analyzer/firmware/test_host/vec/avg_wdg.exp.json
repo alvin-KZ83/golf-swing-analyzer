@@ -1,0 +1,39 @@
+[
+ {
+  "ok": true,
+  "reason": "",
+  "events": {
+   "t_start": 1.1910325466267382,
+   "t_top": 1.9525640485619093,
+   "t_impact": 2.2647954336568876,
+   "t_return": 2.2654480323611588,
+   "t_finish": 2.6541702705482804
+  },
+  "metrics": {
+   "backswing_s": 0.7615315019351712,
+   "downswing_s": 0.3122313850949783,
+   "tempo_ratio": 2.43899728947338,
+   "backswing_deg": 236.65988964687148,
+   "head_speed_mph": 73.84693709670078,
+   "head_speed_omega_mph": 73.84693709670078,
+   "head_speed_rigid_mph": 66.4192602826086,
+   "hand_speed_mps": 3.2831052833095056,
+   "club_rate_impact_dps": 1991.030434484484,
+   "club_rate_peak_dps": 2211.464408307873,
+   "peak_before_impact_ms": 17.31254327326326,
+   "roll_rate_impact_dps": 1215.2571785039818,
+   "face_twist_open_deg": 5.101837360157437,
+   "face_angle_open_deg": 5.072312244916506,
+   "shaft_angle_address_deg": 60.441776561524414,
+   "impact": true
+  },
+  "quality": {
+   "gyro_saturated_ms": 0.0,
+   "gyro_unrecovered_ms": 0.0,
+   "accel_saturated_ms": 50.363762249492986,
+   "gaps": 0,
+   "still_s": 0.9342477897280949,
+   "confidence": "high"
+  }
+ }
+]

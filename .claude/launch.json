@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "golfsense-web",
+      "runtimeExecutable": "C:\\Users\\alvin\\AppData\\Local\\Temp\\claude\\df59d2f2451d28b1\\199abc1d-7b90-4ac0-b825-0c1112f8f922\\scratchpad\\gv\\Scripts\\python.exe",
+      "runtimeArgs": ["-m", "http.server", "8765", "--bind", "127.0.0.1", "--directory", "golf-swing-analyzer/web"],
+      "port": 8765
+    }
+  ]
+}

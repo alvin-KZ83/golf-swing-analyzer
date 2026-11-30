@@ -1,0 +1,9 @@
+# Build output and caches (rebuilt by PlatformIO / pytest / Python)
+golf-swing-analyzer/firmware/.pio/
+.pytest_cache/
+__pycache__/
+*.pyc
+
+# Python virtual environments
+.venv/
+venv/

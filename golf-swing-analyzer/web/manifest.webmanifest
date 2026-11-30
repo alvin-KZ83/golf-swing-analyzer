@@ -1,0 +1,10 @@
+{
+  "name": "GolfSense",
+  "short_name": "GolfSense",
+  "description": "Swing tempo, speed and face angle from the GolfSense club sensor",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#0d0d0d",
+  "theme_color": "#1a1a19",
+  "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+}

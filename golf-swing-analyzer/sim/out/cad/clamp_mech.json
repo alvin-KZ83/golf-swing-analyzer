@@ -1,0 +1,566 @@
+{
+ "v03": {
+  "spring_needed": {
+   "d": 1.8,
+   "D": 7.2,
+   "od": 9.0,
+   "id": 5.4,
+   "c": 4.0,
+   "na": 6.97,
+   "nt": 8.97,
+   "ls": 16.15,
+   "l0": 23.05,
+   "k": 40.0,
+   "f_max": 240.0,
+   "tau_max": 1059,
+   "tau_solid": 1218,
+   "sut": 2030,
+   "frac_solid": 0.6,
+   "set_removed": true,
+   "vol": 1866.6861328124999,
+   "energy": 720.0
+  },
+  "spring_energy_Nmm": 720.0,
+  "housing_mm": [
+   14.0,
+   3.0,
+   5.5
+  ],
+  "spring_fits": false,
+  "hole_tearout_MPa": 1000,
+  "hole_tearout_allow_MPa": 765,
+  "hole_ok": false,
+  "hole_bearing_MPa": 800,
+  "band_strain_pct": 2.34,
+  "band_elastic_limit_pct": 0.5,
+  "band_elastic": false,
+  "feasible": false
+ },
+ "strap_params": {
+  "anchor": [
+   9.3,
+   -6.8
+  ],
+  "lever": [
+   -12.5,
+   -6.0
+  ],
+  "roller": [
+   -15.1,
+   -1.0
+  ],
+  "roller_r": 0.0,
+  "pin_r": 0.75,
+  "mu_pin": 0.15,
+  "cam_leg": 6.8,
+  "t": 1.5,
+  "pin_wrap": 4.0,
+  "ea": [
+   6000.0,
+   18000.0
+  ],
+  "mu_strap": [
+   0.3,
+   0.4,
+   0.5
+  ],
+  "mu_liner": 0.4,
+  "v_half_deg": 50.0,
+  "pad_t": 1.0,
+  "shafts": [
+   12.5,
+   14.5,
+   16.5
+  ],
+  "demand_N": 76.3,
+  "safety": 2.0,
+  "margin": 1.1
+ },
+ "strap_friction": {
+  "rows": [
+   {
+    "d": 12.5,
+    "wrap_deg": 110.48707401089831,
+    "mu": 0.3,
+    "anchor_ratio": 0.560733816352857,
+    "n_left": 1.126821999786105,
+    "n_right": 0.4938878391921661,
+    "cap": 1.0875501192384516,
+    "cap_uniform": 1.629345259222435,
+    "l_eq": 27.156933333592146
+   },
+   {
+    "d": 12.5,
+    "wrap_deg": 110.48707401089831,
+    "mu": 0.4,
+    "anchor_ratio": 0.462390600738156,
+    "n_left": 1.1054863105501682,
+    "n_right": 0.4015203599693739,
+    "cap": 1.140412067469661,
+    "cap_uniform": 1.629345259222435,
+    "l_eq": 25.265501431431186
+   },
+   {
+    "d": 12.5,
+    "wrap_deg": 110.48707401089831,
+    "mu": 0.5,
+    "anchor_ratio": 0.3812951197443925,
+    "n_left": 1.0878925398959665,
+    "n_right": 0.3253525724007717,
+    "cap": 1.1840029251743027,
+    "cap_uniform": 1.629345259222435,
+    "l_eq": 23.653314520693414
+   },
+   {
+    "d": 14.5,
+    "wrap_deg": 133.01701159318057,
+    "mu": 0.3,
+    "anchor_ratio": 0.4983386345249459,
+    "n_left": 1.184970344155964,
+    "n_right": 0.5468779122102664,
+    "cap": 1.1944006680215464,
+    "cap_uniform": 1.8864052593850844,
+    "l_eq": 29.17672384543794
+   },
+   {
+    "d": 14.5,
+    "wrap_deg": 133.01701159318057,
+    "mu": 0.4,
+    "anchor_ratio": 0.39509306849712733,
+    "n_left": 1.139987402223826,
+    "n_right": 0.4614303556350485,
+    "cap": 1.2454740346464226,
+    "cap_uniform": 1.8864052593850844,
+    "l_eq": 26.845723562288143
+   },
+   {
+    "d": 14.5,
+    "wrap_deg": 133.01701159318057,
+    "mu": 0.5,
+    "anchor_ratio": 0.31323787071672804,
+    "n_left": 1.104324005234872,
+    "n_right": 0.39368578400441995,
+    "cap": 1.2859660449789887,
+    "cap_uniform": 1.8864052593850844,
+    "l_eq": 24.902126298185728
+   },
+   {
+    "d": 16.5,
+    "wrap_deg": 153.16750345520114,
+    "mu": 0.3,
+    "anchor_ratio": 0.4484387501953489,
+    "n_left": 1.1838180247814793,
+    "n_right": 0.5958315520134005,
+    "cap": 1.2634210805226032,
+    "cap_uniform": 2.0851372003944455,
+    "l_eq": 31.519339435486845
+   },
+   {
+    "d": 16.5,
+    "wrap_deg": 153.16750345520114,
+    "mu": 0.4,
+    "anchor_ratio": 0.3432449670969889,
+    "n_left": 1.1196998407376069,
+    "n_right": 0.5228313997056866,
+    "cap": 1.3137675290803286,
+    "cap_uniform": 2.0851372003944455,
+    "l_eq": 28.721538129288515
+   },
+   {
+    "d": 16.5,
+    "wrap_deg": 153.16750345520114,
+    "mu": 0.5,
+    "anchor_ratio": 0.26272731200434724,
+    "n_left": 1.0706223603395137,
+    "n_right": 0.46695546377013003,
+    "cap": 1.3523038176395104,
+    "cap_uniform": 2.0851372003944455,
+    "l_eq": 26.42864096898743
+   }
+  ],
+  "t_need": 140.31537241415316,
+  "t_need_margin": 154.34690965556848,
+  "roller_loss": 0.0,
+  "t_need_cam": 154.34690965556848,
+  "cap_factor": 1.0,
+  "t_need_uniform": 93.65725228354891,
+  "k_strap": [
+   190.35931930872727,
+   760.9927134842968
+  ],
+  "seated": true,
+  "max_ratio": 3.8062278046808222,
+  "wrap_deg": [
+   110.48707401089831,
+   153.16750345520114
+  ]
+ },
+ "buckle_params": {
+  "t_need": 154.0,
+  "t_cap": 250.0,
+  "strap_w": 10.0,
+  "strap_t": 1.5,
+  "strap_break": 1000.0,
+  "k_strap": [
+   190.0,
+   761.0
+  ],
+  "t_snug": [
+   5.0,
+   30.0
+  ],
+  "s_lock": [
+   0.0,
+   0.3
+  ],
+  "creep": [
+   0.0,
+   0.2
+  ],
+  "spring_tol": 0.1,
+  "phi_close_deg": 190.0,
+  "grip_mm": 13.0,
+  "thumb_max": 30.0,
+  "r_pivot": 1.25,
+  "r_ecc_extra": 1.5,
+  "mu_pin": 0.15,
+  "mu_cam": 0.5,
+  "cam_pressure_deg": 15.0,
+  "n_springs": 2,
+  "spring_od_max": 7.5,
+  "spring_l0_max": 20.0
+ },
+ "buckle": {
+  "e": 0.75,
+  "k_s": 55.0,
+  "p0": 160.0,
+  "t_min": 154.09326800755684,
+  "t_max": 248.67578334074125,
+  "spring": {
+   "d": 1.4,
+   "D": 5.88,
+   "od": 7.28,
+   "id": 4.48,
+   "c": 4.2,
+   "na": 6.81,
+   "nt": 8.81,
+   "ls": 12.34,
+   "l0": 18.11,
+   "k": 27.5,
+   "f_max": 124.33789167037062,
+   "tau_max": 937,
+   "tau_solid": 1197,
+   "sut": 2106,
+   "frac_solid": 0.568,
+   "set_removed": true,
+   "vol": 959.9680068251207,
+   "energy": 312.32144050571355
+  },
+  "lever": {
+   "max_close_N": 21.0,
+   "at_deg": 108,
+   "open_N": 12.5,
+   "journal_r": 2.25,
+   "locked": true
+  },
+  "x_spring_max": 5.023753198802853,
+  "stroke": 1.488605814759156,
+  "strength": {
+   "strap_MPa": 16.6,
+   "strap_safety": 4.02,
+   "pivot_pin_shear_MPa": 25.3,
+   "cam_pin_shear_MPa": 70.4,
+   "cheek_bearing_MPa": 33.2,
+   "ear_bending_MPa": 68.9,
+   "cam_self_locking": true
+  },
+  "allow": {
+   "strap_safety": 4.0,
+   "pivot_pin_shear_MPa": 300.0,
+   "cam_pin_shear_MPa": 300.0,
+   "cheek_bearing_MPa": 60.0,
+   "ear_bending_MPa": 80.0
+  },
+  "ok": true,
+  "energy_bound_Nmm": 154.0
+ },
+ "buckle_first_pass": {
+  "e": 0.8,
+  "k_s": 105.0,
+  "p0": 120.0,
+  "t_min": 110.81052243070589,
+  "t_max": 236.06226453308884,
+  "spring": {
+   "d": 1.3,
+   "D": 5.2,
+   "od": 6.5,
+   "id": 3.9,
+   "c": 4.0,
+   "na": 3.84,
+   "nt": 5.84,
+   "ls": 7.59,
+   "l0": 10.46,
+   "k": 52.5,
+   "f_max": 118.03113226654442,
+   "tau_max": 999,
+   "tau_solid": 1276,
+   "sut": 2128,
+   "frac_solid": 0.599,
+   "set_removed": true,
+   "vol": 441.87022553606033,
+   "energy": 147.42167390605823
+  },
+  "lever": {
+   "max_close_N": 19.2,
+   "at_deg": 117,
+   "open_N": 12.2,
+   "journal_r": 2.3,
+   "locked": true
+  },
+  "x_spring_max": 2.498013381302527,
+  "stroke": 1.5878462024097666,
+  "strength": {
+   "strap_MPa": 15.7,
+   "strap_safety": 4.24,
+   "pivot_pin_shear_MPa": 24.0,
+   "cam_pin_shear_MPa": 66.8,
+   "cheek_bearing_MPa": 31.5,
+   "ear_bending_MPa": 65.4,
+   "cam_self_locking": true
+  },
+  "allow": {
+   "strap_safety": 4.0,
+   "pivot_pin_shear_MPa": 300.0,
+   "cam_pin_shear_MPa": 300.0,
+   "cheek_bearing_MPa": 60.0,
+   "ear_bending_MPa": 80.0
+  },
+  "ok": true,
+  "energy_bound_Nmm": 110.0
+ },
+ "torsion_bar": {
+  "far_end": {
+   "lever_end_max_N": 899,
+   "cap_N": 250.0,
+   "thumb_N": 73.1,
+   "ok": false
+  },
+  "bent_ends": {
+   "tau_bar_MPa": 969,
+   "ki": 1.23,
+   "sigma_leg_MPa": 2381,
+   "allow_MPa": 1618,
+   "ok": false
+  },
+  "lever_on_arm": {
+   "half_len_mm": 15.5,
+   "d_mm": 1.18,
+   "tau_MPa": 2284,
+   "allow_MPa": 1079,
+   "frac_sut": 1.06,
+   "twist_deg": 43.2,
+   "ok": false
+  },
+  "feasible": false
+ },
+ "side_detailed_strap": {
+  "anchor": [
+   9.3,
+   -6.8
+  ],
+  "lever": [
+   -12.5,
+   -6.0
+  ],
+  "roller": [
+   -15.1,
+   -1.0
+  ],
+  "roller_r": 2.0,
+  "pin_r": 0.75,
+  "mu_pin": 0.15,
+  "cam_leg": 6.8,
+  "t": 1.5,
+  "pin_wrap": 4.0,
+  "ea": [
+   6000.0,
+   18000.0
+  ],
+  "mu_strap": [
+   0.3,
+   0.4,
+   0.5
+  ],
+  "mu_liner": 0.4,
+  "v_half_deg": 50.0,
+  "pad_t": 1.0,
+  "shafts": [
+   12.5,
+   14.5,
+   16.5
+  ],
+  "demand_N": 76.3,
+  "safety": 2.0,
+  "margin": 1.1
+ },
+ "side_detailed": {
+  "t_need_cam": 165.1299005201613,
+  "t_cap_cam": 242.17598041374515,
+  "k_strap": [
+   129.00159117863444,
+   467.6091092779359
+  ],
+  "roller_loss": 0.03230716594142777,
+  "wrap_deg": [
+   105.82149588228637,
+   142.64393050788055
+  ],
+  "designs": {
+   "2": null,
+   "4": null
+  },
+  "foot_clear_mm": 0.44943170077752925,
+  "feasible": false,
+  "parts_g": 9.2
+ },
+ "side_parts": [
+  [
+   "pod shell, PC/ABS 1.2 mm walls",
+   3.9,
+   [
+    0.0,
+    -17.4,
+    2.3
+   ],
+   [
+    46.6,
+    9.9,
+    22.7
+   ]
+  ],
+  [
+   "cage, 301 stainless 0.8 mm",
+   2.0,
+   [
+    0.0,
+    -17.9,
+    2.5
+   ],
+   [
+    42.0,
+    6.5,
+    20.0
+   ]
+  ],
+  [
+   "carrier (PA-GF) + toothed cam (steel)",
+   1.0,
+   [
+    0.0,
+    -16.5,
+    4.0
+   ],
+   [
+    13.0,
+    7.0,
+    12.0
+   ]
+  ],
+  [
+   "bail lever: PA-GF arms, Al crossbar, steel eccentrics",
+   1.5,
+   [
+    0.0,
+    -21.0,
+    2.0
+   ],
+   [
+    51.0,
+    8.0,
+    14.0
+   ]
+  ],
+  [
+   "pins + roller",
+   0.6,
+   [
+    0.0,
+    -15.0,
+    0.0
+   ],
+   [
+    48.0,
+    4.0,
+    10.0
+   ]
+  ],
+  [
+   "strap 10 x 1.5 mm, ~90 mm with the tail",
+   1.5,
+   [
+    0.0,
+    -5.0,
+    -12.0
+   ],
+   [
+    10.0,
+    26.0,
+    14.0
+   ]
+  ],
+  [
+   "less the v0.3 band",
+   -0.94,
+   [
+    0.0,
+    0.0,
+    -13.0
+   ],
+   [
+    10.0,
+    20.0,
+    12.0
+   ]
+  ],
+  [
+   "less the v0.3 lever block",
+   -0.36,
+   [
+    0.0,
+    11.6,
+    -6.0
+   ],
+   [
+    18.0,
+    2.2,
+    4.5
+   ]
+  ]
+ ],
+ "snap_params": {
+  "n": 4,
+  "l": 5.5,
+  "h": 0.9,
+  "b": 4.0,
+  "undercut": 0.3,
+  "lead_deg": 30.0,
+  "retain_deg": 60.0,
+  "es": 2100.0,
+  "mu": 0.5,
+  "eps_single": 0.025,
+  "gasket_N": 10.0,
+  "drop_N": 120.0
+ },
+ "snap": {
+  "eps_pct": 1.33,
+  "eps_allow_pct": 1.5,
+  "y_allow": 0.338,
+  "deflect_N": 2.75,
+  "mate_each_N": 4.2,
+  "mate_total_N": 16.6,
+  "retain_each_N": 45.8,
+  "retain_total_N": 183.0,
+  "retain_need_N": 130.0,
+  "ok": true
+ }
+}

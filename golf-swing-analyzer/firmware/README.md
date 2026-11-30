@@ -1,0 +1,85 @@
+# GolfSense firmware — v0.4 (M5Stack StickS3 and the GolfSense product board)
+
+The unit is clamped **on the shaft directly below the grip** and talks to the web app
+over **Bluetooth LE**. One source tree builds for two boards:
+
+| PlatformIO env | Board | IMU | Flash / static RAM |
+|----------------|-------|-----|--------------------|
+| `sticks3` (default) | M5Stack StickS3 (development) | BMI270 at 1.6 kHz, I2C | 938.8 kB / 38.4 kB |
+| `p3` | GolfSense product board (`docs/05_product_design.md`, netlist `hw/design.py`) | LSM6DSV320X at 1.92 kHz, SPI (8 MHz; 10 MHz max per DS14623) | 766.9 kB / 34.5 kB |
+
+Board differences live in `src/board.h` (`board_sticks3.cpp`, `board_p3.cpp`),
+`src/app_config.h` (rates, scales, buffers, mount) and `src/display.h`; the rest is shared.
+
+## Status
+* **Both builds compile** (PlatformIO, 2026-11-29). Large buffers are allocated in PSRAM at
+  boot. On the product board they measure 1.64 MB of 2 MB (`test_host/p3_memory_test.cpp`).
+* **Product-board IMU path tested on the PC.** The FIFO assembler (grouping by tag counter,
+  low-g/high-g merge) has a host test, `test_host/lsm6_fifo_test.cpp`; it runs in
+  `pytest sim/tests`.
+* **The analysis code is verified on the PC** against the Python reference: 14
+  simulated recordings, double and float builds, and the streaming capture path
+  (`python sim/compare_cpp.py [--float] [--capture]`).
+* **Not yet run on hardware** (no StickS3 yet). The device-specific parts below
+  are written from the datasheet and library docs, and are the first things to
+  check (design doc §8, HW tests).
+
+## Build and flash
+```powershell
+pip install platformio
+cd firmware
+pio run                 # build the StickS3 firmware
+pio run -e p3           # build the product-board firmware
+pio run -t upload       # flash over USB-C (hold the power key until the green LED blinks for download mode, if needed)
+pio device monitor      # serial log at 115200
+```
+If the project sits in a very deep folder, Windows' 260-character path limit
+can break the build. Set `PLATFORMIO_WORKSPACE_DIR=C:\pio\golfsense` first.
+
+## Using it
+1. Power on. The screen shows "Hold still".
+2. **Calibrate the mount once per club** (SR-9): hold KEY1 (front) for 1 s.
+   * Step 1: club vertical, grip up, still for 2 s.
+   * Hold KEY1 again, then step 2: club lying flat, face up, still for 2 s.
+
+   The app's "Mount calibration" card does the same.
+3. Address the ball and hold still for about a second ("Ready"), then swing. About
+   0.2 s after the finish the screen shows:
+   * the verdict ("In the zone" or one cue such as "Slower takeaway");
+   * the tempo ratio, speed and face angle;
+   * the tempo zone gauge with the last 10 swings.
+
+   The feedback mode (every swing / learning / self-check) is set in the app's
+   Setup tab (docs/04_presentation_design.md §4.3).
+
+| Button | Short press | Hold 1 s |
+|--------|-------------|----------|
+| KEY1 (front) | next club (driver → 7-iron → wedge → putter); **good** while "How did it feel?" is shown | mount calibration |
+| KEY2 (side) | last swing ↔ session summary; **off** while "How did it feel?" is shown | full ↔ putt mode |
+
+## Structure
+| Path | Role |
+|------|------|
+| `lib/swing_core/swing_core.*` | Analysis: 1:1 port of `sim/swingsim/analysis.py` (portable C++17) |
+| `lib/swing_core/swing_capture.*` | Online segmentation of the live stream into swing windows (portable) |
+| `lib/swing_core/swing_json.*` | Swing record (schema 1), with the zone verdict |
+| `lib/swing_core/feedback.*` | Zones and the one-cue verdict (Part 2 v0.3, coverage zones). Twin of `web/feedback.js` |
+| `src/imu_bmi270.*` | BMI270 at 1600 Hz, ±2000 dps / ±16 g, FIFO header mode, sample-rate calibration (SR-4) |
+| `src/ble_link.*` | NimBLE GATT server, framing (docs/03_interfaces.md) |
+| `src/store.*` | LittleFS: settings, per-club mount calibration, speed lever and zones, feedback mode, swing log |
+| `src/ui.*` | Screen (landscape 240 × 135). Twin of `web/dev/device_ui.js`; checked pixel-exact in `web/dev/device.html` |
+| `src/main.cpp` | Tasks: IMU (core 1, every 4 ms, also owns all internal-I2C traffic), analysis (core 0), main loop (keys, self-check question, screen) |
+| `test_host/` | PC test programs: analysis vectors (`main.cpp`), zone logic (`feedback_main.cpp`), screen draw calls (`ui_main.cpp` with `fake_m5/`) |
+
+## To check first on hardware
+| # | Item | Why |
+|---|------|-----|
+| 1 | M5Unified's `begin()` has uploaded the BMI270 config and our register writes read back (serial log, or the error screen) | Driver assumes M5Unified 0.3.0 loads the config blob |
+| 2 | FIFO burst reads of up to 2 KB over `M5.In_I2C.readRegister`, and the partial-frame carry-over | HW-3; if reads are limited, read in chunks |
+| 3 | `odr_meas` in the status message ≈ 1600 ± 27 Hz | SR-4 calibration working |
+| 4 | Sensor axes vs the case (HW-1); mount calibration removes the need to know them | Nominal mount assumes Y = shaft |
+| 5 | Analysis time per swing in the serial log (SR-6, ≤ 200 ms) | Float FPU on the ESP32-S3 |
+| 6 | Speed lever against a launch monitor (FR-11, the app has a panel) and the impact thresholds (HW-7) | Simulator values [A] |
+
+Deferred: gyro CRT self-calibration (SR-3) needs the Bosch SensorAPI download
+handshake. Left-handed mode exists (face signs are mirrored) but is untested.

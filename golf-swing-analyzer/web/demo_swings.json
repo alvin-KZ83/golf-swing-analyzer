@@ -1,0 +1,1202 @@
+[
+ {
+  "t": "swing",
+  "schema": 1,
+  "id": 1,
+  "ts": 1795849200,
+  "club": "driver",
+  "mode": "full",
+  "hand": "R",
+  "tempo": {
+   "back_s": 0.96,
+   "down_s": 0.306,
+   "ratio": 3.14
+  },
+  "backswing_deg": 252.5,
+  "speed": {
+   "head_mph": 74.4,
+   "head_omega_mph": 74.4,
+   "club_impact_dps": 1577,
+   "club_peak_dps": 1915,
+   "peak_before_ms": 30
+  },
+  "face": {
+   "angle_deg": 1.7,
+   "twist_deg": 1.4,
+   "closure_dps": 879
+  },
+  "address": {
+   "shaft_deg": 48.4
+  },
+  "impact": true,
+  "quality": {
+   "gyro_sat_ms": 0.0,
+   "gyro_unrec_ms": 0.0,
+   "acc_sat_ms": 66.7,
+   "gaps": 0,
+   "still_s": 1.08,
+   "conf": "high"
+  },
+  "demo_true_mph": 77.1
+ },
+ {
+  "t": "swing",
+  "schema": 1,
+  "id": 2,
+  "ts": 1795849227,
+  "club": "driver",
+  "mode": "full",
+  "hand": "R",
+  "tempo": {
+   "back_s": 0.974,
+   "down_s": 0.33,
+   "ratio": 2.95
+  },
+  "backswing_deg": 240.1,
+  "speed": {
+   "head_mph": 82.0,
+   "head_omega_mph": 82.0,
+   "club_impact_dps": 1737,
+   "club_peak_dps": 2021,
+   "peak_before_ms": 22
+  },
+  "face": {
+   "angle_deg": 1.3,
+   "twist_deg": 0.6,
+   "closure_dps": 811
+  },
+  "address": {
+   "shaft_deg": 48.2
+  },
+  "impact": true,
+  "quality": {
+   "gyro_sat_ms": 0.0,
+   "gyro_unrec_ms": 0.0,
+   "acc_sat_ms": 49.2,
+   "gaps": 0,
+   "still_s": 1.22,
+   "conf": "high"
+  },
+  "demo_true_mph": 80.7
+ },
+ {
+  "t": "swing",
+  "schema": 1,
+  "id": 3,
+  "ts": 1795849260,
+  "club": "driver",
+  "mode": "full",
+  "hand": "R",
+  "tempo": {
+   "back_s": 0.93,
+   "down_s": 0.339,
+   "ratio": 2.74
+  },
+  "backswing_deg": 238.0,
+  "speed": {
+   "head_mph": 75.0,
+   "head_omega_mph": 75.0,
+   "club_impact_dps": 1588,
+   "club_peak_dps": 1886,
+   "peak_before_ms": 26
+  },
+  "face": {
+   "angle_deg": 3.6,
+   "twist_deg": 4.5,
+   "closure_dps": 1140
+  },
+  "address": {
+   "shaft_deg": 48.4
+  },
+  "impact": true,
+  "quality": {
+   "gyro_sat_ms": 0.0,
+   "gyro_unrec_ms": 0.0,
+   "acc_sat_ms": 49.9,
+   "gaps": 0,
+   "still_s": 1.26,
+   "conf": "high"
+  },
+  "demo_true_mph": 75.7
+ },
+ {
+  "t": "swing",
+  "schema": 1,
+  "id": 4,
+  "ts": 1795849294,
+  "club": "driver",
+  "mode": "full",
+  "hand": "R",
+  "tempo": {
+   "back_s": 0.893,
+   "down_s": 0.349,
+   "ratio": 2.56
+  },
+  "backswing_deg": 249.4,
+  "speed": {
+   "head_mph": 80.6,
+   "head_omega_mph": 80.6,
+   "club_impact_dps": 1708,
+   "club_peak_dps": 1995,
+   "peak_before_ms": 24
+  },
+  "face": {
+   "angle_deg": 0.3,
+   "twist_deg": -0.4,
+   "closure_dps": 960
+  },
+  "address": {
+   "shaft_deg": 47.8
+  },
+  "impact": true,
+  "quality": {
+   "gyro_sat_ms": 0.0,
+   "gyro_unrec_ms": 0.0,
+   "acc_sat_ms": 51.1,
+   "gaps": 0,
+   "still_s": 1.67,
+   "conf": "high"
+  },
+  "demo_true_mph": 79.5
+ },
+ {
+  "t": "swing",
+  "schema": 1,
+  "id": 5,
+  "ts": 1795849328,
+  "club": "driver",
+  "mode": "full",
+  "hand": "R",
+  "tempo": {
+   "back_s": 0.992,
+   "down_s": 0.334,
+   "ratio": 2.97
+  },
+  "backswing_deg": 233.6,
+  "speed": {
+   "head_mph": 80.1,
+   "head_omega_mph": 80.1,
+   "club_impact_dps": 1696,
+   "club_peak_dps": 1985,
+   "peak_before_ms": 21
+  },
+  "face": {
+   "angle_deg": 4.9,
+   "twist_deg": 6.4,
+   "closure_dps": 994
+  },
+  "address": {
+   "shaft_deg": 48.6
+  },
+  "impact": true,
+  "quality": {
+   "gyro_sat_ms": 0.0,
+   "gyro_unrec_ms": 0.0,
+   "acc_sat_ms": 47.6,
+   "gaps": 0,
+   "still_s": 1.09,
+   "conf": "high"
+  },
+  "demo_true_mph": 80.3
+ },
+ {
+  "t": "swing",
+  "schema": 1,
+  "id": 6,
+  "ts": 1795849382,
+  "club": "driver",
+  "mode": "full",
+  "hand": "R",
+  "tempo": {
+   "back_s": 1.1,
+   "down_s": 0.353,
+   "ratio": 3.12
+  },
+  "backswing_deg": 245.6,
+  "speed": {
+   "head_mph": 83.7,
+   "head_omega_mph": 83.7,
+   "club_impact_dps": 1773,
+   "club_peak_dps": 2076,
+   "peak_before_ms": 20
+  },
+  "face": {
+   "angle_deg": 3.8,
+   "twist_deg": 5.1,
+   "closure_dps": 882
+  },
+  "address": {
+   "shaft_deg": 48.8
+  },
+  "impact": false,
+  "quality": {
+   "gyro_sat_ms": 0.0,
+   "gyro_unrec_ms": 0.0,
+   "acc_sat_ms": 46.6,
+   "gaps": 0,
+   "still_s": 0.97,
+   "conf": "high"
+  },
+  "demo_true_mph": 85.1
+ },
+ {
+  "t": "swing",
+  "schema": 1,
+  "id": 7,
+  "ts": 1795849430,
+  "club": "driver",
+  "mode": "full",
+  "hand": "R",
+  "tempo": {
+   "back_s": 1.012,
+   "down_s": 0.324,
+   "ratio": 3.13
+  },
+  "backswing_deg": 229.8,
+  "speed": {
+   "head_mph": 79.0,
+   "head_omega_mph": 79.0,
+   "club_impact_dps": 1674,
+   "club_peak_dps": 1968,
+   "peak_before_ms": 22
+  },
+  "face": {
+   "angle_deg": -0.5,
+   "twist_deg": -0.8,
+   "closure_dps": 738
+  },
+  "address": {
+   "shaft_deg": 49.4
+  },
+  "impact": true,
+  "quality": {
+   "gyro_sat_ms": 0.0,
+   "gyro_unrec_ms": 0.0,
+   "acc_sat_ms": 48.0,
+   "gaps": 0,
+   "still_s": 1.21,
+   "conf": "high"
+  },
+  "demo_true_mph": 79.7
+ },
+ {
+  "t": "swing",
+  "schema": 1,
+  "id": 8,
+  "ts": 1795849473,
+  "club": "driver",
+  "mode": "full",
+  "hand": "R",
+  "tempo": {
+   "back_s": 0.894,
+   "down_s": 0.333,
+   "ratio": 2.68
+  },
+  "backswing_deg": 222.2,
+  "speed": {
+   "head_mph": 80.0,
+   "head_omega_mph": 80.0,
+   "club_impact_dps": 1695,
+   "club_peak_dps": 1976,
+   "peak_before_ms": 21
+  },
+  "face": {
+   "angle_deg": 6.6,
+   "twist_deg": 8.7,
+   "closure_dps": 842
+  },
+  "address": {
+   "shaft_deg": 47.9
+  },
+  "impact": true,
+  "quality": {
+   "gyro_sat_ms": 0.0,
+   "gyro_unrec_ms": 0.0,
+   "acc_sat_ms": 45.2,
+   "gaps": 0,
+   "still_s": 1.18,
+   "conf": "high"
+  },
+  "demo_true_mph": 79.7
+ },
+ {
+  "t": "swing",
+  "schema": 1,
+  "id": 9,
+  "ts": 1795849506,
+  "club": "driver",
+  "mode": "full",
+  "hand": "R",
+  "tempo": {
+   "back_s": 0.918,
+   "down_s": 0.349,
+   "ratio": 2.63
+  },
+  "backswing_deg": 239.2,
+  "speed": {
+   "head_mph": 79.2,
+   "head_omega_mph": 79.2,
+   "club_impact_dps": 1677,
+   "club_peak_dps": 1974,
+   "peak_before_ms": 25
+  },
+  "face": {
+   "angle_deg": 0.2,
+   "twist_deg": 0.0,
+   "closure_dps": 915
+  },
+  "address": {
+   "shaft_deg": 47.7
+  },
+  "impact": true,
+  "quality": {
+   "gyro_sat_ms": 0.0,
+   "gyro_unrec_ms": 0.0,
+   "acc_sat_ms": 50.3,
+   "gaps": 0,
+   "still_s": 1.67,
+   "conf": "high"
+  },
+  "demo_true_mph": 78.6
+ },
+ {
+  "t": "swing",
+  "schema": 1,
+  "id": 10,
+  "ts": 1795849559,
+  "club": "driver",
+  "mode": "full",
+  "hand": "R",
+  "tempo": {
+   "back_s": 0.94,
+   "down_s": 0.32,
+   "ratio": 2.94
+  },
+  "backswing_deg": 246.3,
+  "speed": {
+   "head_mph": 75.8,
+   "head_omega_mph": 75.8,
+   "club_impact_dps": 1607,
+   "club_peak_dps": 1926,
+   "peak_before_ms": 27
+  },
+  "face": {
+   "angle_deg": -2.7,
+   "twist_deg": -3.6,
+   "closure_dps": 671
+  },
+  "address": {
+   "shaft_deg": 49.3
+  },
+  "impact": true,
+  "quality": {
+   "gyro_sat_ms": 0.0,
+   "gyro_unrec_ms": 0.0,
+   "acc_sat_ms": 57.7,
+   "gaps": 0,
+   "still_s": 1.6,
+   "conf": "high"
+  },
+  "demo_true_mph": 77.5
+ },
+ {
+  "t": "swing",
+  "schema": 1,
+  "id": 11,
+  "ts": 1795849607,
+  "club": "driver",
+  "mode": "full",
+  "hand": "R",
+  "tempo": {
+   "back_s": 0.961,
+   "down_s": 0.317,
+   "ratio": 3.03
+  },
+  "backswing_deg": 228.4,
+  "speed": {
+   "head_mph": 76.1,
+   "head_omega_mph": 76.1,
+   "club_impact_dps": 1611,
+   "club_peak_dps": 1907,
+   "peak_before_ms": 23
+  },
+  "face": {
+   "angle_deg": 1.5,
+   "twist_deg": 2.2,
+   "closure_dps": 1052
+  },
+  "address": {
+   "shaft_deg": 50.7
+  },
+  "impact": true,
+  "quality": {
+   "gyro_sat_ms": 0.0,
+   "gyro_unrec_ms": 0.0,
+   "acc_sat_ms": 48.8,
+   "gaps": 0,
+   "still_s": 1.46,
+   "conf": "high"
+  },
+  "demo_true_mph": 78.2
+ },
+ {
+  "t": "swing",
+  "schema": 1,
+  "id": 12,
+  "ts": 1795849642,
+  "club": "driver",
+  "mode": "full",
+  "hand": "R",
+  "tempo": {
+   "back_s": 0.949,
+   "down_s": 0.338,
+   "ratio": 2.81
+  },
+  "backswing_deg": 244.9,
+  "speed": {
+   "head_mph": 79.7,
+   "head_omega_mph": 79.7,
+   "club_impact_dps": 1688,
+   "club_peak_dps": 1983,
+   "peak_before_ms": 25
+  },
+  "face": {
+   "angle_deg": 0.5,
+   "twist_deg": -0.1,
+   "closure_dps": 585
+  },
+  "address": {
+   "shaft_deg": 46.8
+  },
+  "impact": true,
+  "quality": {
+   "gyro_sat_ms": 0.0,
+   "gyro_unrec_ms": 0.0,
+   "acc_sat_ms": 51.4,
+   "gaps": 0,
+   "still_s": 1.35,
+   "conf": "high"
+  },
+  "demo_true_mph": 79.5
+ },
+ {
+  "t": "swing",
+  "schema": 1,
+  "id": 13,
+  "ts": 1795849696,
+  "club": "driver",
+  "mode": "full",
+  "hand": "R",
+  "tempo": {
+   "back_s": 0.897,
+   "down_s": 0.341,
+   "ratio": 2.63
+  },
+  "backswing_deg": 249.8,
+  "speed": {
+   "head_mph": 83.6,
+   "head_omega_mph": 83.6,
+   "club_impact_dps": 1770,
+   "club_peak_dps": 2068,
+   "peak_before_ms": 23
+  },
+  "face": {
+   "angle_deg": 4.1,
+   "twist_deg": 5.4,
+   "closure_dps": 811
+  },
+  "address": {
+   "shaft_deg": 48.0
+  },
+  "impact": true,
+  "quality": {
+   "gyro_sat_ms": 0.0,
+   "gyro_unrec_ms": 0.0,
+   "acc_sat_ms": 50.7,
+   "gaps": 0,
+   "still_s": 1.4,
+   "conf": "high"
+  },
+  "demo_true_mph": 83.0
+ },
+ {
+  "t": "swing",
+  "schema": 1,
+  "id": 14,
+  "ts": 1795849749,
+  "club": "driver",
+  "mode": "full",
+  "hand": "R",
+  "tempo": {
+   "back_s": 1.017,
+   "down_s": 0.334,
+   "ratio": 3.05
+  },
+  "backswing_deg": 255.9,
+  "speed": {
+   "head_mph": 79.1,
+   "head_omega_mph": 79.1,
+   "club_impact_dps": 1676,
+   "club_peak_dps": 1984,
+   "peak_before_ms": 24
+  },
+  "face": {
+   "angle_deg": -0.2,
+   "twist_deg": -0.9,
+   "closure_dps": 633
+  },
+  "address": {
+   "shaft_deg": 47.7
+  },
+  "impact": true,
+  "quality": {
+   "gyro_sat_ms": 0.0,
+   "gyro_unrec_ms": 0.0,
+   "acc_sat_ms": 53.9,
+   "gaps": 0,
+   "still_s": 1.22,
+   "conf": "high"
+  },
+  "demo_true_mph": 80.8
+ },
+ {
+  "t": "swing",
+  "schema": 1,
+  "id": 15,
+  "ts": 1795849912,
+  "club": "7iron",
+  "mode": "full",
+  "hand": "R",
+  "tempo": {
+   "back_s": 1.048,
+   "down_s": 0.342,
+   "ratio": 3.07
+  },
+  "backswing_deg": 241.9,
+  "speed": {
+   "head_mph": 61.1,
+   "head_omega_mph": 61.1,
+   "club_impact_dps": 1596,
+   "club_peak_dps": 1876,
+   "peak_before_ms": 24
+  },
+  "face": {
+   "angle_deg": -3.9,
+   "twist_deg": -4.9,
+   "closure_dps": 986
+  },
+  "address": {
+   "shaft_deg": 60.3
+  },
+  "impact": true,
+  "quality": {
+   "gyro_sat_ms": 0.0,
+   "gyro_unrec_ms": 0.0,
+   "acc_sat_ms": 49.9,
+   "gaps": 0,
+   "still_s": 1.03,
+   "conf": "high"
+  },
+  "demo_true_mph": 62.3
+ },
+ {
+  "t": "swing",
+  "schema": 1,
+  "id": 16,
+  "ts": 1795849945,
+  "club": "7iron",
+  "mode": "full",
+  "hand": "R",
+  "tempo": {
+   "back_s": 0.901,
+   "down_s": 0.352,
+   "ratio": 2.56
+  },
+  "backswing_deg": 238.4,
+  "speed": {
+   "head_mph": 63.2,
+   "head_omega_mph": 63.2,
+   "club_impact_dps": 1651,
+   "club_peak_dps": 1928,
+   "peak_before_ms": 23
+  },
+  "face": {
+   "angle_deg": 2.2,
+   "twist_deg": 2.1,
+   "closure_dps": 835
+  },
+  "address": {
+   "shaft_deg": 59.5
+  },
+  "impact": true,
+  "quality": {
+   "gyro_sat_ms": 0.0,
+   "gyro_unrec_ms": 0.0,
+   "acc_sat_ms": 49.0,
+   "gaps": 0,
+   "still_s": 1.29,
+   "conf": "high"
+  },
+  "demo_true_mph": 63.6
+ },
+ {
+  "t": "swing",
+  "schema": 1,
+  "id": 17,
+  "ts": 1795849992,
+  "club": "7iron",
+  "mode": "full",
+  "hand": "R",
+  "tempo": {
+   "back_s": 0.99,
+   "down_s": 0.312,
+   "ratio": 3.17
+  },
+  "backswing_deg": 220.2,
+  "speed": {
+   "head_mph": 60.0,
+   "head_omega_mph": 60.0,
+   "club_impact_dps": 1567,
+   "club_peak_dps": 1843,
+   "peak_before_ms": 22
+  },
+  "face": {
+   "angle_deg": 3.0,
+   "twist_deg": 3.4,
+   "closure_dps": 882
+  },
+  "address": {
+   "shaft_deg": 59.9
+  },
+  "impact": true,
+  "quality": {
+   "gyro_sat_ms": 0.0,
+   "gyro_unrec_ms": 0.0,
+   "acc_sat_ms": 46.7,
+   "gaps": 0,
+   "still_s": 0.98,
+   "conf": "high"
+  },
+  "demo_true_mph": 61.6
+ },
+ {
+  "t": "swing",
+  "schema": 1,
+  "id": 18,
+  "ts": 1795850037,
+  "club": "7iron",
+  "mode": "full",
+  "hand": "R",
+  "tempo": {
+   "back_s": 1.075,
+   "down_s": 0.319,
+   "ratio": 3.37
+  },
+  "backswing_deg": 231.7,
+  "speed": {
+   "head_mph": 60.3,
+   "head_omega_mph": 60.3,
+   "club_impact_dps": 1575,
+   "club_peak_dps": 1872,
+   "peak_before_ms": 27
+  },
+  "face": {
+   "angle_deg": 0.3,
+   "twist_deg": 0.0,
+   "closure_dps": 968
+  },
+  "address": {
+   "shaft_deg": 61.2
+  },
+  "impact": true,
+  "quality": {
+   "gyro_sat_ms": 0.0,
+   "gyro_unrec_ms": 0.0,
+   "acc_sat_ms": 54.2,
+   "gaps": 0,
+   "still_s": 1.09,
+   "conf": "high"
+  },
+  "demo_true_mph": 61.4
+ },
+ {
+  "t": "swing",
+  "schema": 1,
+  "id": 19,
+  "ts": 1795850086,
+  "club": "7iron",
+  "mode": "full",
+  "hand": "R",
+  "tempo": {
+   "back_s": 1.012,
+   "down_s": 0.32,
+   "ratio": 3.16
+  },
+  "backswing_deg": 207.3,
+  "speed": {
+   "head_mph": 62.5,
+   "head_omega_mph": 62.5,
+   "club_impact_dps": 1631,
+   "club_peak_dps": 1904,
+   "peak_before_ms": 24
+  },
+  "face": {
+   "angle_deg": 0.8,
+   "twist_deg": 0.8,
+   "closure_dps": 812
+  },
+  "address": {
+   "shaft_deg": 60.9
+  },
+  "impact": true,
+  "quality": {
+   "gyro_sat_ms": 0.0,
+   "gyro_unrec_ms": 0.0,
+   "acc_sat_ms": 46.9,
+   "gaps": 0,
+   "still_s": 1.54,
+   "conf": "high"
+  },
+  "demo_true_mph": 62.0
+ },
+ {
+  "t": "swing",
+  "schema": 1,
+  "id": 20,
+  "ts": 1795850117,
+  "club": "7iron",
+  "mode": "full",
+  "hand": "R",
+  "tempo": {
+   "back_s": 0.914,
+   "down_s": 0.341,
+   "ratio": 2.68
+  },
+  "backswing_deg": 234.0,
+  "speed": {
+   "head_mph": 64.9,
+   "head_omega_mph": 64.9,
+   "club_impact_dps": 1695,
+   "club_peak_dps": 1989,
+   "peak_before_ms": 24
+  },
+  "face": {
+   "angle_deg": 1.3,
+   "twist_deg": 1.5,
+   "closure_dps": 362
+  },
+  "address": {
+   "shaft_deg": 60.8
+  },
+  "impact": false,
+  "quality": {
+   "gyro_sat_ms": 0.0,
+   "gyro_unrec_ms": 0.0,
+   "acc_sat_ms": 50.1,
+   "gaps": 0,
+   "still_s": 1.58,
+   "conf": "high"
+  },
+  "demo_true_mph": 65.3
+ },
+ {
+  "t": "swing",
+  "schema": 1,
+  "id": 21,
+  "ts": 1795850161,
+  "club": "7iron",
+  "mode": "full",
+  "hand": "R",
+  "tempo": {
+   "back_s": 0.986,
+   "down_s": 0.335,
+   "ratio": 2.95
+  },
+  "backswing_deg": 226.7,
+  "speed": {
+   "head_mph": 61.4,
+   "head_omega_mph": 61.4,
+   "club_impact_dps": 1602,
+   "club_peak_dps": 1880,
+   "peak_before_ms": 22
+  },
+  "face": {
+   "angle_deg": -2.0,
+   "twist_deg": -2.4,
+   "closure_dps": 865
+  },
+  "address": {
+   "shaft_deg": 61.8
+  },
+  "impact": true,
+  "quality": {
+   "gyro_sat_ms": 0.0,
+   "gyro_unrec_ms": 0.0,
+   "acc_sat_ms": 45.6,
+   "gaps": 0,
+   "still_s": 1.65,
+   "conf": "high"
+  },
+  "demo_true_mph": 62.6
+ },
+ {
+  "t": "swing",
+  "schema": 1,
+  "id": 22,
+  "ts": 1795850194,
+  "club": "7iron",
+  "mode": "full",
+  "hand": "R",
+  "tempo": {
+   "back_s": 0.968,
+   "down_s": 0.331,
+   "ratio": 2.92
+  },
+  "backswing_deg": 226.1,
+  "speed": {
+   "head_mph": 63.8,
+   "head_omega_mph": 63.8,
+   "club_impact_dps": 1666,
+   "club_peak_dps": 1938,
+   "peak_before_ms": 23
+  },
+  "face": {
+   "angle_deg": 5.0,
+   "twist_deg": 5.2,
+   "closure_dps": 732
+  },
+  "address": {
+   "shaft_deg": 60.1
+  },
+  "impact": true,
+  "quality": {
+   "gyro_sat_ms": 0.0,
+   "gyro_unrec_ms": 0.0,
+   "acc_sat_ms": 48.1,
+   "gaps": 0,
+   "still_s": 1.29,
+   "conf": "high"
+  },
+  "demo_true_mph": 63.6
+ },
+ {
+  "t": "swing",
+  "schema": 1,
+  "id": 23,
+  "ts": 1795850353,
+  "club": "putter",
+  "mode": "putt",
+  "hand": "R",
+  "tempo": {
+   "back_s": 0.613,
+   "down_s": 0.315,
+   "ratio": 1.95
+  },
+  "backswing_deg": 12.3,
+  "speed": {
+   "head_mph": 3.3,
+   "head_omega_mph": 3.3,
+   "club_impact_dps": 60,
+   "club_peak_dps": 60,
+   "peak_before_ms": 3
+  },
+  "face": {
+   "angle_deg": -0.5,
+   "twist_deg": -0.5,
+   "closure_dps": 15
+  },
+  "address": {
+   "shaft_deg": 73.5
+  },
+  "impact": true,
+  "quality": {
+   "gyro_sat_ms": 0.0,
+   "gyro_unrec_ms": 0.0,
+   "acc_sat_ms": 0.0,
+   "gaps": 0,
+   "still_s": 1.18,
+   "conf": "high"
+  },
+  "demo_true_mph": 3.4
+ },
+ {
+  "t": "swing",
+  "schema": 1,
+  "id": 24,
+  "ts": 1795850402,
+  "club": "putter",
+  "mode": "putt",
+  "hand": "R",
+  "tempo": {
+   "back_s": 0.588,
+   "down_s": 0.291,
+   "ratio": 2.02
+  },
+  "backswing_deg": 11.7,
+  "speed": {
+   "head_mph": 3.4,
+   "head_omega_mph": 3.4,
+   "club_impact_dps": 62,
+   "club_peak_dps": 62,
+   "peak_before_ms": 8
+  },
+  "face": {
+   "angle_deg": -0.0,
+   "twist_deg": -0.0,
+   "closure_dps": 13
+  },
+  "address": {
+   "shaft_deg": 70.2
+  },
+  "impact": true,
+  "quality": {
+   "gyro_sat_ms": 0.0,
+   "gyro_unrec_ms": 0.0,
+   "acc_sat_ms": 0.0,
+   "gaps": 0,
+   "still_s": 1.51,
+   "conf": "high"
+  },
+  "demo_true_mph": 3.4
+ },
+ {
+  "t": "swing",
+  "schema": 1,
+  "id": 25,
+  "ts": 1795850450,
+  "club": "putter",
+  "mode": "putt",
+  "hand": "R",
+  "tempo": {
+   "back_s": 0.602,
+   "down_s": 0.295,
+   "ratio": 2.04
+  },
+  "backswing_deg": 12.0,
+  "speed": {
+   "head_mph": 3.4,
+   "head_omega_mph": 3.4,
+   "club_impact_dps": 61,
+   "club_peak_dps": 62,
+   "peak_before_ms": 9
+  },
+  "face": {
+   "angle_deg": 0.2,
+   "twist_deg": 0.2,
+   "closure_dps": 19
+  },
+  "address": {
+   "shaft_deg": 73.2
+  },
+  "impact": true,
+  "quality": {
+   "gyro_sat_ms": 0.0,
+   "gyro_unrec_ms": 0.0,
+   "acc_sat_ms": 0.0,
+   "gaps": 0,
+   "still_s": 1.23,
+   "conf": "high"
+  },
+  "demo_true_mph": 3.4
+ },
+ {
+  "t": "swing",
+  "schema": 1,
+  "id": 26,
+  "ts": 1795850481,
+  "club": "putter",
+  "mode": "putt",
+  "hand": "R",
+  "tempo": {
+   "back_s": 0.644,
+   "down_s": 0.319,
+   "ratio": 2.02
+  },
+  "backswing_deg": 12.2,
+  "speed": {
+   "head_mph": 3.2,
+   "head_omega_mph": 3.2,
+   "club_impact_dps": 58,
+   "club_peak_dps": 59,
+   "peak_before_ms": 2
+  },
+  "face": {
+   "angle_deg": 1.9,
+   "twist_deg": 2.0,
+   "closure_dps": 0
+  },
+  "address": {
+   "shaft_deg": 72.0
+  },
+  "impact": true,
+  "quality": {
+   "gyro_sat_ms": 0.0,
+   "gyro_unrec_ms": 0.0,
+   "acc_sat_ms": 0.0,
+   "gaps": 0,
+   "still_s": 1.46,
+   "conf": "high"
+  },
+  "demo_true_mph": 3.3
+ },
+ {
+  "t": "swing",
+  "schema": 1,
+  "id": 27,
+  "ts": 1795850534,
+  "club": "putter",
+  "mode": "putt",
+  "hand": "R",
+  "tempo": {
+   "back_s": 0.59,
+   "down_s": 0.318,
+   "ratio": 1.86
+  },
+  "backswing_deg": 12.0,
+  "speed": {
+   "head_mph": 3.2,
+   "head_omega_mph": 3.2,
+   "club_impact_dps": 57,
+   "club_peak_dps": 58,
+   "peak_before_ms": 2
+  },
+  "face": {
+   "angle_deg": -0.8,
+   "twist_deg": -0.8,
+   "closure_dps": 15
+  },
+  "address": {
+   "shaft_deg": 73.0
+  },
+  "impact": true,
+  "quality": {
+   "gyro_sat_ms": 0.0,
+   "gyro_unrec_ms": 0.0,
+   "acc_sat_ms": 0.0,
+   "gaps": 0,
+   "still_s": 1.68,
+   "conf": "high"
+  },
+  "demo_true_mph": 3.2
+ },
+ {
+  "t": "swing",
+  "schema": 1,
+  "id": 28,
+  "ts": 1795850582,
+  "club": "putter",
+  "mode": "putt",
+  "hand": "R",
+  "tempo": {
+   "back_s": 0.623,
+   "down_s": 0.311,
+   "ratio": 2.0
+  },
+  "backswing_deg": 11.5,
+  "speed": {
+   "head_mph": 3.2,
+   "head_omega_mph": 3.2,
+   "club_impact_dps": 57,
+   "club_peak_dps": 57,
+   "peak_before_ms": 4
+  },
+  "face": {
+   "angle_deg": 1.2,
+   "twist_deg": 1.3,
+   "closure_dps": 19
+  },
+  "address": {
+   "shaft_deg": 71.4
+  },
+  "impact": true,
+  "quality": {
+   "gyro_sat_ms": 0.0,
+   "gyro_unrec_ms": 0.0,
+   "acc_sat_ms": 0.0,
+   "gaps": 0,
+   "still_s": 1.52,
+   "conf": "high"
+  },
+  "demo_true_mph": 3.1
+ },
+ {
+  "t": "swing",
+  "schema": 1,
+  "id": 29,
+  "ts": 1795850624,
+  "club": "putter",
+  "mode": "putt",
+  "hand": "R",
+  "tempo": {
+   "back_s": 0.571,
+   "down_s": 0.286,
+   "ratio": 2.0
+  },
+  "backswing_deg": 12.3,
+  "speed": {
+   "head_mph": 3.7,
+   "head_omega_mph": 3.7,
+   "club_impact_dps": 66,
+   "club_peak_dps": 66,
+   "peak_before_ms": 5
+  },
+  "face": {
+   "angle_deg": 0.6,
+   "twist_deg": 0.6,
+   "closure_dps": 13
+  },
+  "address": {
+   "shaft_deg": 71.8
+  },
+  "impact": true,
+  "quality": {
+   "gyro_sat_ms": 0.0,
+   "gyro_unrec_ms": 0.0,
+   "acc_sat_ms": 0.0,
+   "gaps": 0,
+   "still_s": 1.25,
+   "conf": "high"
+  },
+  "demo_true_mph": 3.7
+ },
+ {
+  "t": "swing",
+  "schema": 1,
+  "id": 30,
+  "ts": 1795850653,
+  "club": "putter",
+  "mode": "putt",
+  "hand": "R",
+  "tempo": {
+   "back_s": 0.641,
+   "down_s": 0.329,
+   "ratio": 1.95
+  },
+  "backswing_deg": 11.8,
+  "speed": {
+   "head_mph": 3.1,
+   "head_omega_mph": 3.1,
+   "club_impact_dps": 55,
+   "club_peak_dps": 55,
+   "peak_before_ms": 8
+  },
+  "face": {
+   "angle_deg": 0.9,
+   "twist_deg": 1.0,
+   "closure_dps": 15
+  },
+  "address": {
+   "shaft_deg": 71.6
+  },
+  "impact": true,
+  "quality": {
+   "gyro_sat_ms": 0.0,
+   "gyro_unrec_ms": 0.0,
+   "acc_sat_ms": 0.0,
+   "gaps": 0,
+   "still_s": 1.46,
+   "conf": "high"
+  },
+  "demo_true_mph": 3.1
+ }
+]

@@ -1,0 +1,228 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>GolfSense</title>
+  <meta name="description" content="Swing tempo, speed and face angle from the GolfSense club sensor">
+  <meta name="theme-color" content="#1a1a19">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="top">
+    <div class="brand">GolfSense</div>
+    <span id="conn" class="chip"><span class="dot"></span><span id="connText">Not connected</span></span>
+    <button id="btnConnect" class="primary">Connect sensor</button>
+    <button id="btnDemo" title="Load 7 simulated past sessions and replay an 8th">Demo</button>
+  </header>
+
+  <nav class="tabs" role="tablist" aria-label="Views">
+    <button role="tab" id="t-now" aria-controls="tab-now" aria-selected="true">Now</button>
+    <button role="tab" id="t-session" aria-controls="tab-session" aria-selected="false">Session</button>
+    <button role="tab" id="t-progress" aria-controls="tab-progress" aria-selected="false">Progress</button>
+    <button role="tab" id="t-setup" aria-controls="tab-setup" aria-selected="false">Setup</button>
+  </nav>
+
+  <main>
+    <p id="btNotice" class="notice" hidden>
+      This browser cannot use Bluetooth. Open the page in Chrome on Android
+      (served over https or from localhost). Demo mode still works here.
+    </p>
+
+    <!-- ================= NOW: moment A, between shots ================= -->
+    <section id="tab-now" role="tabpanel" aria-labelledby="t-now">
+      <div class="card controls" aria-label="Club and mode">
+        <label>Club
+          <select id="selClub">
+            <option value="driver">Driver</option>
+            <option value="7iron">7-iron</option>
+            <option value="wedge">Wedge</option>
+            <option value="putter">Putter</option>
+          </select>
+        </label>
+        <div class="seg" role="group" aria-label="Mode">
+          <button data-mode="full" aria-pressed="true">Full swing</button>
+          <button data-mode="putt" aria-pressed="false">Putt</button>
+        </div>
+      </div>
+
+      <div class="card" id="verdictCard" aria-live="polite">
+        <div class="banner" id="banner"></div>
+        <div class="prompt" id="prompt" hidden>
+          <button id="btnFeelGood">Felt good</button>
+          <button id="btnFeelOff">Felt off</button>
+        </div>
+        <div id="nowBody">
+          <div class="hero-row">
+            <div class="hero-value"><span id="heroRatio">–</span><span class="hero-unit"> : 1</span></div>
+            <div class="hero-side"><div id="heroTimes">–</div><div class="muted" id="heroTarget"></div></div>
+          </div>
+          <div class="gauge" id="gTempo"></div>
+          <div class="gauge" id="gFace"></div>
+          <dl class="facts">
+            <div id="fSpeedBox"><dt>Clubhead speed</dt><dd id="fSpeed">–</dd></div>
+            <div><dt>Backswing length</dt><dd id="fLen">–</dd></div>
+            <div><dt>Quality</dt><dd id="fConf" class="status">–</dd></div>
+          </dl>
+        </div>
+        <button id="btnDetails" hidden>Show this swing's numbers</button>
+        <div class="setstrip" id="setStrip"></div>
+      </div>
+
+      <div class="card" id="setSummary" hidden>
+        <h2>Set summary</h2>
+        <div class="tiles" id="setTiles"></div>
+      </div>
+    </section>
+
+    <!-- ================= SESSION: moment B ================= -->
+    <section id="tab-session" role="tabpanel" aria-labelledby="t-session" hidden>
+      <div class="card controls">
+        <label>Session <select id="selSession"></select></label>
+        <label>Club <select id="selClubS">
+          <option value="driver">Driver</option><option value="7iron">7-iron</option>
+          <option value="wedge">Wedge</option><option value="putter">Putter</option>
+        </select></label>
+      </div>
+      <div class="card">
+        <h2 id="consTitle">Session summary</h2>
+        <p class="sub">Compared with your previous session with this club.</p>
+        <div class="tiles" id="tiles"></div>
+      </div>
+      <div class="card">
+        <h2>Tempo ratio per swing</h2>
+        <p class="sub" id="tempoSub"></p>
+        <div class="chart" id="chTempo"></div>
+      </div>
+      <div class="card" id="speedCard">
+        <h2>Clubhead speed per swing (mph)</h2>
+        <p class="sub">From the gyro speed model; calibrate it in Setup for best accuracy.</p>
+        <div class="chart" id="chSpeed"></div>
+      </div>
+      <div class="card">
+        <h2>Face angle at impact (degrees, + open / − closed)</h2>
+        <p class="sub">Relative to how you set the face at address.</p>
+        <div class="chart" id="chFace"></div>
+      </div>
+      <div class="card">
+        <h2>Swings</h2>
+        <div class="table-wrap">
+          <table id="tbl">
+            <thead><tr>
+              <th>#</th><th>Time</th><th>Club</th><th>Zone</th><th>Tempo</th><th>Back s</th><th>Down s</th>
+              <th>Speed</th><th>Face °</th><th>Feel</th><th>Quality</th>
+            </tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+        <div class="row">
+          <button id="btnCsv">Export CSV</button>
+          <button id="btnNewSession">New session</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= PROGRESS: moment C ================= -->
+    <section id="tab-progress" role="tabpanel" aria-labelledby="t-progress" hidden>
+      <div class="card controls">
+        <label>Club <select id="selClubP">
+          <option value="driver">Driver</option><option value="7iron">7-iron</option>
+          <option value="wedge">Wedge</option><option value="putter">Putter</option>
+        </select></label>
+      </div>
+      <div class="card" id="nextCard">
+        <h2>Practise next</h2>
+        <p id="nextText" class="notice"></p>
+      </div>
+      <div class="card">
+        <h2>Swings in the zone per session (%)</h2>
+        <p class="sub">Zones adapt as you improve, so a steady 60–80 % means you are getting tighter.</p>
+        <div class="chart" id="chpHit"></div>
+      </div>
+      <div class="card">
+        <h2>Tempo spread per session (± ratio)</h2>
+        <p class="sub">Lower is more repeatable.</p>
+        <div class="chart" id="chpTempo"></div>
+      </div>
+      <div class="card">
+        <h2>Face-angle spread per session (± degrees)</h2>
+        <p class="sub">Lower is more repeatable.</p>
+        <div class="chart" id="chpFace"></div>
+      </div>
+      <div class="card" id="progSpeedCard">
+        <h2>Average clubhead speed per session (mph)</h2>
+        <div class="chart" id="chpSpeed"></div>
+      </div>
+      <div class="card">
+        <h2>Personal bests</h2>
+        <div class="bests" id="bests"></div>
+      </div>
+    </section>
+
+    <!-- ================= SETUP ================= -->
+    <section id="tab-setup" role="tabpanel" aria-labelledby="t-setup" hidden>
+      <div class="card">
+        <h2>Feedback</h2>
+        <label class="field">Feedback mode
+          <select id="selFbMode">
+            <option value="every">Every swing: verdict and numbers after each swing</option>
+            <option value="learning">Learning: summary every 5 swings (builds your own feel)</option>
+            <option value="self">Self-check: say how it felt first, then see the result</option>
+          </select>
+        </label>
+        <label class="field">Zones
+          <select id="selZoneMode">
+            <option value="auto">Adaptive: tighten as you improve</option>
+            <option value="fixed">Fixed: starting widths</option>
+          </select>
+        </label>
+        <p class="notice" id="zoneInfo"></p>
+      </div>
+      <div class="card">
+        <h2>Mount calibration</h2>
+        <p class="sub">Do this once each time you clamp the sensor on a club (about 10 seconds).</p>
+        <ol class="steps">
+          <li>Hold the club vertical, grip up, still for 2 seconds.</li>
+          <li>Lay the club on the floor with the face pointing straight up, still for 2 seconds.</li>
+        </ol>
+        <div class="row">
+          <button id="btnCal1" disabled>Start step 1</button>
+          <button id="btnCal2" disabled>Start step 2</button>
+          <span id="calState" class="notice"></span>
+        </div>
+      </div>
+      <div class="card" id="speedCalCard">
+        <h2>Speed calibration</h2>
+        <p class="sub">Enter launch-monitor club speeds for your last swings with this club. The sensor then re-fits its speed model.</p>
+        <div class="calib-grid" id="calibGrid"></div>
+        <p class="result" id="calibResult"></p>
+        <div class="row">
+          <button id="btnLeverApply" disabled>Apply to sensor</button>
+          <button id="btnLeverReset" disabled>Reset to default</button>
+        </div>
+      </div>
+      <div class="card">
+        <h2>Data</h2>
+        <div class="row">
+          <button id="btnSync" disabled>Sync from sensor</button>
+          <button id="btnRaw" disabled>Raw data of last swing</button>
+          <button id="btnCsvAll">Export all swings</button>
+          <button id="btnClear">Delete all data on this phone</button>
+        </div>
+      </div>
+      <div class="card">
+        <details>
+          <summary>Sensor log</summary>
+          <pre id="log"></pre>
+        </details>
+      </div>
+    </section>
+  </main>
+
+  <div id="tip" class="tip" role="tooltip" hidden></div>
+  <script src="feedback.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

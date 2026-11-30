@@ -1,0 +1,27 @@
+# StickS3 screen scenarios: one per line, "name key=value ...". "_" in a value is a space.
+# Read by device.html (JS twin) and by firmware/test_host/ui_main.cpp (real ui.cpp).
+idle_still      screen=live club=Driver ble=1 batt=86 cap=0
+idle_ready      screen=live club=Driver ble=1 batt=86 cap=1
+zone_driver     screen=live club=Driver ble=1 batt=86 cap=0 has=1 ratio=3.04 mph=74.4 face=1.2 impact=1 inz=1 cue=0 tw=0.36 rec=2.81,3.12,2.95,3.30,2.74,3.06,3.18,2.90,3.41,2.99 hits=7 n10=10
+cue_tempo_low   screen=live club=Driver ble=1 batt=86 has=1 ratio=2.42 mph=71.0 face=0.8 impact=1 inz=0 cue=1 tw=0.36 rec=2.81,3.12,2.95,3.30,2.74,3.06,3.18,2.90,3.41 hits=6 n10=10
+cue_tempo_high  screen=live club=Driver ble=1 batt=86 has=1 ratio=3.71 mph=69.6 face=-1.4 impact=1 inz=0 cue=2 tw=0.36 rec=2.81,3.12 hits=1 n10=3
+cue_face_open   screen=live club=Driver ble=1 batt=86 has=1 ratio=3.10 mph=72.2 face=6.3 impact=1 inz=0 cue=3 tw=0.36 rec=3.0,2.9,3.2,3.1,2.8 hits=4 n10=6
+cue_face_closed screen=live club=7-iron ble=1 batt=64 has=1 ratio=2.88 mph=63.9 face=-5.8 impact=1 inz=0 cue=4 tw=0.30 rec=3.0,2.9 hits=2 n10=3
+practice        screen=live club=Driver ble=1 batt=86 has=1 ratio=3.22 mph=70.1 face=0 impact=0 inz=1 cue=0 tw=0.36 rec=3.0,2.9,3.2 hits=3 n10=4
+low_conf        screen=live club=Driver ble=1 batt=86 has=1 ratio=2.96 mph=104.3 face=2.1 impact=1 conf=2 inz=1 cue=0 tw=0.20 rec=2.9,3.0,3.1 hits=4 n10=4
+putt_zone       screen=live club=Putter putt=1 ble=1 batt=55 has=1 ratio=1.98 face=0.4 impact=1 inz=1 cue=0 tw=0.22 rec=1.9,2.1,2.0,1.8,2.2,2.05 hits=6 n10=7
+putt_closed     screen=live club=Putter putt=1 ble=1 batt=55 has=1 ratio=2.06 face=-2.9 impact=1 inz=0 cue=4 tw=0.22 rec=1.9,2.1 hits=2 n10=3
+learn_k3        screen=live club=Driver fb=1 ble=1 batt=86 has=1 ratio=3.0 mph=70 face=1 impact=1 inz=1 cue=0 tw=0.36 setk=3
+learn_set_good  screen=live club=Driver fb=1 ble=1 batt=86 has=1 ratio=3.0 mph=70 face=1 impact=1 inz=1 cue=0 tw=0.36 setk=5 seth=4 setm=2.96 sets=0.18 setfm=1.1 setfs=2.3 rec=2.9,3.1,2.8,3.0,3.2
+learn_set_warn  screen=live club=Wedge fb=1 ble=0 batt=86 has=1 ratio=2.4 mph=58 face=-3 impact=1 inz=0 cue=1 tw=0.30 setk=5 seth=2 setm=2.47 sets=0.31 setfm=-2.4 setfs=3.6 rec=2.4,2.9,2.2,2.6,2.3
+self_prompt     screen=live club=Driver fb=2 ble=1 batt=86 has=1 ratio=3.0 mph=70 face=1 impact=1 inz=1 cue=0 tw=0.36 prompt=1 left=7
+self_match      screen=live club=Driver fb=2 ble=1 batt=86 has=1 ratio=3.06 mph=70 face=1.0 impact=1 inz=1 cue=0 tw=0.36 feel=1 rec=2.9,3.0 hits=2 n10=3
+self_differs    screen=live club=Driver fb=2 ble=1 batt=86 has=1 ratio=2.38 mph=70 face=-0.7 impact=1 inz=0 cue=1 tw=0.36 feel=0 rec=2.9,3.0 hits=2 n10=3
+session_driver  screen=session club=Driver ble=1 batt=86 n=28 nin=18 best=6 rm=2.95 rs=0.21 sm=72.3 ss=3.1
+session_putt    screen=session club=Putter putt=1 ble=1 batt=86 n=12 nin=9 best=4 rm=2.03 rs=0.12 fm=-0.4 fs=1.1
+session_empty   screen=session club=7-iron ble=1 batt=86 n=0
+calib_1         screen=calib club=Driver ble=1 batt=86 l1=1)_Hold_the_club_vertical, l2=grip_up,_still_for_2_s...
+calib_done      screen=calib club=Driver ble=1 batt=86 l1=1)_Hold_the_club_vertical, l2=Done._Hold_the_front_key:_step_2.
+calib_2         screen=calib club=Driver ble=1 batt=86 l1=2)_Lay_the_club_flat, l2=face_pointing_up,_still_2_s...
+error           screen=error club=Driver ble=0 batt=-1 l1=IMU_init_failed: l2=no_ACK_at_0x68
+edge_slow       screen=live club=7-iron ble=0 batt=12 cap=2 has=1 ratio=10.4 mph=99.6 face=-12.3 impact=1 inz=0 cue=2 tw=0.50 rec=5.8,1.2 hits=0 n10=10

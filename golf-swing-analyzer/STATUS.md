@@ -11,6 +11,10 @@ to close when laid out (clamp concept open: the user's decision).
   benchmark for the existing StickS3 / BMI270, and applies to **Parts 1 and 2 only**. Part 3
   stays our own device. The brief comes first; the Part 3 study of a lighter clamp close to the
   shaft is paused. If the scope is unclear, ask the user.
+* **Benchmark and audit (2026-11-30): `docs/06_benchmark.md` v0.1.** Firmware audit against the
+  brief, feasibility matrix of the SSE-GL1 outputs, five brief-vs-design conflicts (open, for the
+  user), missing real-world measurements mapped to gates A–H and HW-1…HW-8. Next: P0 capture
+  tooling (`../WORKLOG.md` step 3).
 
 ## Where things stand
 | Part | State |

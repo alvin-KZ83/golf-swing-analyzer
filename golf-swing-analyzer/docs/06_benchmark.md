@@ -149,9 +149,9 @@ the BMI270 datasheet (sources.md S3, §5.2).
 * **Device log:** LittleFS, `/swings.jsonl`, rotated to `/swings.1.jsonl` past 512 kB
   (`firmware/src/store.cpp`). Records are schema 1 (`firmware/lib/swing_core/swing_json.cpp`,
   [03 §5](03_interfaces.md)). A record has no event times, firmware or algorithm version, ODR
-  or calibration id. **Doc 03's example still shows `speed.hand_mps`**, which the firmware has
-  not written since v0.3 (hand speed moved to Part 3): a stale example, to fix with the P0
-  protocol changes.
+  or calibration id. Doc 03's example showed `speed.hand_mps`, which the firmware has not
+  written since v0.3 (hand speed moved to Part 3); the example was fixed with the P0 protocol
+  changes.
 * **App:** history in IndexedDB, Now / Session / Progress tabs, metrics CSV export (`exportCsv` in
   `web/app.js`).
 * **Mount:** the 2-pose calibration stores `R_cs` per club (SR-9, `calibratedMount` in

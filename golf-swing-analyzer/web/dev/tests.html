@@ -24,6 +24,7 @@
   <h2>App under test (375 px wide)</h2>
   <iframe id="app" width="375" height="760" title="app under test"></iframe>
   <script src="../feedback.js"></script>
+  <script src="../raw_export.js"></script>
   <script>
   const FB = window.GSFeedback;
   const results = [];
@@ -155,6 +156,25 @@
     const v2 = FB.judge(st, 2.4, 5, true); // tempo 2.0 widths out -> tempo
     rep('UX-2', 'The metric furthest outside its zone gives the single cue', v1.cue === 'face_open' && v2.cue === 'tempo_low',
       `(2.5, 7°) → ${v1.cue}; (2.4, 5°) → ${v2.cue}`);
+
+    // ---------------- IR-3 / P0: raw export keeps device time across a FIFO gap (docs/03 §3.1)
+    {
+      const raw = [[1, 2, 3, 4, 5, 2048], [32767, -32768, 0, 0, 0, 2048], [0, 0, 31200, -32768, 0, 0], [7, 7, 7, 7, 7, 7]];
+      const bytes = new Uint8Array(raw.length * 12);
+      const dv = new DataView(bytes.buffer);
+      raw.forEach((r, i) => r.forEach((v, a) => dv.setInt16(i * 12 + a * 2, v, true)));
+      const meta = { t: 'raw_begin', id: 7, n: 4, fs: 1600, lsb_g: 16.384, lsb_a: 2048, fmt: 'i16x6',
+        k0: 1000, gaps: [[3, 5]], gaps_more: 0, rng_g: 2000, rng_a: 16, odr_req: 1600 };
+      const out = window.GSRawExport.build(meta, bytes, { session: 's' });
+      const rows = out.csv.trim().split('\n').map((l) => l.split(','));
+      const seq = rows.slice(1).map((r) => +r[2]), t = rows.slice(1).map((r) => +r[3]);
+      const ok = rows[0].join(',') === window.GSRawExport.HEAD && seq.join() === '1000,1001,1002,1008'
+        && t[3] === Math.round(1008 * 1e6 / 1600) && rows[2][8] === '32767' && rows[3][5] === '-32768'
+        && +rows[2][11] === (8 | 16 | 2048 | 4096) && (+rows[4][11] & 32768) !== 0
+        && JSON.parse(out.json).raw.samples_lost === 5;
+      rep('IR-3', 'Raw export: times from k0 + gaps, raw counts, clip flags', ok,
+        `seq ${seq.join(' ')}; flags ${rows.slice(1).map((r) => r[11]).join(' ')}`);
+    }
 
     // ---------------- app in an iframe: UX-9, UX-1, UX-10
     const frame = document.getElementById('app');

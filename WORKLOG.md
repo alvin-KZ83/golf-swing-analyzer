@@ -1,6 +1,6 @@
 # Work log: the hand-off file (rules in CLAUDE.md)
 
-Updated: 2026-11-30, cloud session (steps 3a and 3b written; 3c next).
+Updated: 2026-11-30, cloud session (steps 3a–3c written; 3d next).
 Base commit of the audit: `0470865`, re-checked at `a63b59f`.
 
 ## Current task
@@ -42,7 +42,9 @@ The Part 3 lighter-clamp study stays paused until this is done.
       FIFO bytes, frames read, k) into PSRAM.
     * It then restores 1600 Hz and dumps framed text with a CRC32 over Serial.
     * 30 s at 1600 Hz is about 0.9 MB of PSRAM; the StickS3 has 8 MB.
-  * **c.** Make the raw swing export keep gaps:
+  * **c.** [x] Make the raw swing export keep gaps (firmware part in the a+b commit; app in
+    `web/raw_export.js`; doc 03 §3.1 and §7; `web/dev/tests.html` IR-3 check: 13 of 13 pass
+    in headless Chromium):
     * `raw_begin` gains `k0` and `gaps` (`[[index, lost], …]`). Keep only the window's gap
       list, never a k array: the `p3` PSRAM budget is tight (1.64 of 1.7 MB).
     * In `web/app.js`, `handleBinary` exports the brief's CSV

@@ -1,6 +1,6 @@
 // Offline cache for the app shell (IR-1: works at a driving range with no internet).
-const CACHE = 'golfsense-v5';
-const FILES = ['./', 'index.html', 'style.css', 'feedback.js', 'app.js', 'manifest.webmanifest', 'icon.svg',
+const CACHE = 'golfsense-v6';
+const FILES = ['./', 'index.html', 'style.css', 'feedback.js', 'raw_export.js', 'app.js', 'manifest.webmanifest', 'icon.svg',
   'demo_history.json'];
 
 self.addEventListener('install', (e) => {

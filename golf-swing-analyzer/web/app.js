@@ -239,7 +239,7 @@ function syncFromDevice() {
 }
 function handleMessage(m) {
   switch (m.t) {
-    case 'hello': log(`sensor ${m.name}, firmware ${m.fw}, ${m.imu} at ${m.odr} Hz, ${m.mount}`); break;
+    case 'hello': state.hello = m; log(`sensor ${m.name}, firmware ${m.fw}, ${m.imu} at ${m.odr} Hz, ${m.mount}`); break;
     case 'status':
       state.status = m;
       setClub(m.club, false);
@@ -261,18 +261,16 @@ function handleMessage(m) {
   }
 }
 function handleBinary(bytes) {
+  // raw swing window (docs/03 §3.1): the brief's CSV (raw counts, device time, clip flags)
+  // plus a metadata JSON, built by raw_export.js
   const meta = state.raw;
   if (!meta) return;
-  const dv = new DataView(bytes.buffer);
-  const n = Math.floor(bytes.length / 12);
-  const lines = ['t_s,gx_dps,gy_dps,gz_dps,ax_g,ay_g,az_g'];
-  for (let i = 0; i < n; i++) {
-    const v = [];
-    for (let a = 0; a < 6; a++) v.push(dv.getInt16(i * 12 + a * 2, true));
-    lines.push([(i / meta.fs).toFixed(5), ...v.slice(0, 3).map((x) => (x / meta.lsb_g).toFixed(3)),
-      ...v.slice(3).map((x) => (x / meta.lsb_a).toFixed(4))].join(','));
-  }
-  download(`golfsense_raw_${meta.id}.csv`, lines.join('\n'));
+  const swing = state.all.find((s) => s.source === state.source && s.id === meta.id) || null;
+  const out = GSRawExport.build(meta, bytes, { session: swing ? swing.session : state.session, swing,
+    hello: state.hello || null, received: new Date() });
+  download(`golfsense_raw_${meta.id}.csv`, out.csv);
+  download(`golfsense_raw_${meta.id}.json`, out.json, 'application/json');
+  if (!(Array.isArray(meta.gaps) && !(meta.gaps_more > 0))) log(`raw ${meta.id}: no complete gap list from the sensor`);
   state.raw = null;
 }
 
@@ -368,9 +366,9 @@ function faceText(deg) {
 }
 function timeText(s) { return new Date(tOf(s)).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }); }
 function esc(s) { return String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
-function download(name, text) {
+function download(name, text, type = 'text/csv') {
   const a = document.createElement('a');
-  a.href = URL.createObjectURL(new Blob([text], { type: 'text/csv' }));
+  a.href = URL.createObjectURL(new Blob([text], { type }));
   a.download = name;
   document.body.appendChild(a);
   a.click();

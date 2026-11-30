@@ -23,6 +23,11 @@ Board differences live in `src/board.h` (`board_sticks3.cpp`, `board_p3.cpp`),
 * **Not yet run on hardware** (no StickS3 yet). The device-specific parts below
   are written from the datasheet and library docs, and are the first things to
   check (design doc §8, HW tests).
+* **P0 capture tooling (2026-11-30, StickS3 only; `docs/06_benchmark.md` §6): not yet built
+  with PlatformIO.** It passed `g++ -fsyntax-only -Wall -Wextra` for both boards against stubs
+  of the Arduino, ESP-IDF, M5Unified and ArduinoJson calls. Its pure parts have a host test
+  (`test_host/bmi270_test.cpp`). The `p3` build is unchanged: every P0 change sits behind
+  `GS_P0` in `main.cpp` or in headers only the StickS3 build includes.
 
 ## Build and flash
 ```powershell
@@ -64,19 +69,39 @@ can break the build. Set `PLATFORMIO_WORKSPACE_DIR=C:\pio\golfsense` first.
 | `lib/swing_core/swing_capture.*` | Online segmentation of the live stream into swing windows (portable) |
 | `lib/swing_core/swing_json.*` | Swing record (schema 1), with the zone verdict |
 | `lib/swing_core/feedback.*` | Zones and the one-cue verdict (Part 2 v0.3, coverage zones). Twin of `web/feedback.js` |
-| `src/imu_bmi270.*` | BMI270 at 1600 Hz, ±2000 dps / ±16 g, FIFO header mode, sample-rate calibration (SR-4) |
+| `src/imu_bmi270.*` | BMI270 at 1600 Hz, ±2000 dps / ±16 g, FIFO header mode, sample-rate calibration (SR-4); [P0] full register readback, I2C / FIFO counters, bench rates 200–1600 Hz |
+| `src/bmi270_fifo.h` | [P0] Pure BMI270 parts (header-only, host-tested): registers, ODR codes, FIFO parser, readback check |
+| `src/bench_dump.h` | [P0] Bench dump lines and CRC32 (docs/03 §7); parsed by `sim/raw_report.py` |
 | `src/ble_link.*` | NimBLE GATT server, framing (docs/03_interfaces.md) |
 | `src/store.*` | LittleFS: settings, per-club mount calibration, speed lever and zones, feedback mode, swing log |
 | `src/ui.*` | Screen (landscape 240 × 135). Twin of `web/dev/device_ui.js`; checked pixel-exact in `web/dev/device.html` |
 | `src/main.cpp` | Tasks: IMU (core 1, every 4 ms, also owns all internal-I2C traffic), analysis (core 0), main loop (keys, self-check question, screen) |
-| `test_host/` | PC test programs: analysis vectors (`main.cpp`), zone logic (`feedback_main.cpp`), screen draw calls (`ui_main.cpp` with `fake_m5/`) |
+| `test_host/` | PC test programs: analysis vectors (`main.cpp`), zone logic (`feedback_main.cpp`), screen draw calls (`ui_main.cpp` with `fake_m5/`), [P0] BMI270 parser and bench dump (`bmi270_test.cpp`) |
+
+## Bench runs over USB (P0, StickS3)
+Open the serial monitor (`pio device monitor`) and type a command (docs/03_interfaces.md §7):
+
+| Command | Effect |
+|---------|--------|
+| `bench <hz> <seconds>` | 200, 400, 800 or 1600 Hz for 1–60 s. Swing capture pauses; the raw frames and one record per FIFO poll go to PSRAM; 1600 Hz is restored; the run is dumped as text with a CRC32 |
+| `regs` | The last register readback |
+
+Save the monitor output to a file (`pio device monitor | tee bench.log`), then:
+```bash
+python sim/raw_report.py bench bench.log --out reports/bench
+```
+Raw swing exports from the app's Setup tab (CSV + JSON): `python sim/raw_report.py swing <csv>`.
+Six still poses for the accelerometer calibration: `python sim/raw_report.py sixface <log>`.
+The `status` message also carries `i2c_err`, `junk`, `fifo_hwm`, `poll_max_ms`, `win_drop`,
+`cfg_ok` and `imu_init`.
 
 ## To check first on hardware
 | # | Item | Why |
 |---|------|-----|
-| 1 | M5Unified's `begin()` has uploaded the BMI270 config and our register writes read back (serial log, or the error screen) | Driver assumes M5Unified 0.3.0 loads the config blob |
+| 0 | P0 builds (`pio run`), and `p3` still builds | P0 has only been syntax-checked |
+| 1 | M5Unified's `begin()` has uploaded the BMI270 config and our register writes read back: the boot log line "BMI270 readback ok … (INTERNAL_STATUS 1)", or `regs`. Check the INTERNAL_STATUS code against the datasheet. Also check in the M5Unified 0.3.0 source whether `M5.update()` reads the IMU (a second bus owner) | Driver assumes M5Unified 0.3.0 loads the config blob (docs/06 §2.1) |
 | 2 | FIFO burst reads of up to 2 KB over `M5.In_I2C.readRegister`, and the partial-frame carry-over | HW-3; if reads are limited, read in chunks |
-| 3 | `odr_meas` in the status message ≈ 1600 ± 27 Hz | SR-4 calibration working |
+| 3 | `odr_meas` in the status message ≈ 1600 ± 27 Hz; `bench 1600 30` with BLE connected: loss < 1 %, `i2c_err` and `junk` 0 (`raw_report.py bench`) | SR-4 calibration working; Gate A |
 | 4 | Sensor axes vs the case (HW-1); mount calibration removes the need to know them | Nominal mount assumes Y = shaft |
 | 5 | Analysis time per swing in the serial log (SR-6, ≤ 200 ms) | Float FPU on the ESP32-S3 |
 | 6 | Speed lever against a launch monitor (FR-11, the app has a panel) and the impact thresholds (HW-7) | Simulator values [A] |

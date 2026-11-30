@@ -20,10 +20,10 @@ to close when laid out (clamp concept open: the user's decision).
 | Part | State |
 |------|-------|
 | Part 1 design | **v0.3** in `docs/01_design_requirements.md`; iterations in `docs/02_iteration_log.md` |
-| Part 1 simulation | 31 pytest tests pass. v0.3 meets every requirement for beginner / female 15 hcp / average male (driver ≤ ≈ 100 mph, irons ≤ ≈ 75 mph). Tempo is accurate at every speed |
+| Part 1 simulation | `pytest sim/tests` passes (56 tests, all parts). v0.3 meets every requirement for beginner / female 15 hcp / average male (driver ≤ ≈ 100 mph, irons ≤ ≈ 75 mph). Tempo is accurate at every speed |
 | C++ analysis | Matches Python on 14 test recordings (double, float, streaming capture) |
 | **Part 2 design** | **v0.3** in `docs/04_presentation_design.md`: coverage zones, one cue per swing, 3 feedback modes, phone and device screens. All checks pass (§8 there) |
-| Firmware | Two builds from one source tree via a board layer (`board.h`):<br>• `sticks3` (M5Unified): 938.8 kB flash, 38.4 kB RAM;<br>• `p3` (product board: LSM6DSV320X driver, ST7789 via M5GFX, power management): 766.9 kB, 34.5 kB RAM.<br>Zones, feedback modes and the screen are in both. **Neither has run on hardware yet** |
+| Firmware | Two builds from one source tree via a board layer (`board.h`):<br>• `sticks3` (M5Unified): 938.8 kB flash, 38.4 kB RAM before P0. **P0 capture tooling added 2026-11-30 (StickS3 only): not yet built with PlatformIO** (the cloud session could not reach its registry); syntax-checked for both boards;<br>• `p3` (product board: LSM6DSV320X driver, ST7789 via M5GFX, power management): 766.9 kB, 34.5 kB RAM.<br>Zones, feedback modes and the screen are in both. **Neither has run on hardware yet**.<br>**P0 (StickS3, `docs/06_benchmark.md` §6):** full BMI270 register readback, I2C / FIFO diagnostics in `status`, `bench <hz> <s>` over USB serial (200–1600 Hz, framed dump with CRC32), raw swing export with `k0`, gaps and the mount; host tool `sim/raw_report.py` |
 | Web app | Now / Session / Progress / Setup, with the demo history. The Web Bluetooth path is untested without a sensor |
 | **Part 3 design** | **v0.5**, with v0.6 in progress (clamp redesign, snap fits), in `docs/05_product_design.md`. Clip unit, 52 × 25 × 13.7 mm, 22.8 g with the v0.3 band in the CAD (the side module would have made it 35.9 g):<br>• ESP32-S3-MINI-1-N4R2;<br>• LSM6DSV320X at 1.92 kHz;<br>• ER-TFT1.14-2 screen (same panel type as Part 2);<br>• 502030 cell, 250 mAh;<br>• MCP73831 charger with load sharing;<br>• RT9080 LDO;<br>• USB-C.<br>Clamp: lined V-groove + strap, fits 12.5–16.5 mm shafts; **the tensioning mechanism is open again** (torsion bar not buildable, side module does not close). The CAD still shows the v0.3 band. Electronics as code in `hw/`: netlist, design-rule check, BOM, schematic sheets, and a **KiCad schematic** (`hw/kicad/`). **KiCad 10 is installed: its ERC passes with 0 violations and its own netlist matches the design.** The module uses its real pads. The display and IMU are checked against their datasheets. Concept CAD and STLs in `sim/out/cad/`. **No PCB or hardware yet** |
 
@@ -85,9 +85,9 @@ to close when laid out (clamp concept open: the user's decision).
     The CAD still shows the v0.3 band.
 * **Snap fits (v0.6):** 4 hooks, 1.33 % strain (1.5 % allowed), retention 183 N; checked
   for clashes in CAD, including while snapping in.
-* `pytest sim/tests`: 48 pass.
+* `pytest sim/tests`: 56 pass (2026-11-30).
 ## Part 2 checks (all in the virtual environment)
-* `web/dev/tests.html`: 12 checks pass.
+* `web/dev/tests.html`: 13 checks pass (IR-3 raw export added 2026-11-30).
   * UX-3 on 120 simulated learners.
   * JS = C++ on 38,400 swings.
   * Contrast in both themes, timing, DOM.
@@ -110,9 +110,13 @@ to close when laid out (clamp concept open: the user's decision).
    * Print a prototype; run HW-P9 (strap) first, then HW-P1/P2/P4.
    * First boards: flash `p3`, then check `WHO_AM_I`, the FIFO tags, display offset,
      backlight, battery cut-off and wake-up.
-2. **When the StickS3 arrives:**
-   * Flash it and run the "to check first" list in `firmware/README.md` and the
-     hardware tests HW-1…HW-8 (design §8).
+2. **When the StickS3 arrives** (the plan for the brief's gates: `docs/06_benchmark.md` §5):
+   * Build both firmwares (P0 is not yet built), flash, and run the "to check first" list in
+     `firmware/README.md`.
+   * Gate A first: `bench 1600 30` (and 200 / 400 / 800) still on the desk, with BLE connected,
+     then `python sim/raw_report.py bench <serial log>`. Then six-face (`raw_report.py sixface`),
+     then slow and faster swings with raw exports (`raw_report.py swing`).
+   * The hardware tests HW-1…HW-8 (design §8).
    * Check the screen outdoors at 40 cm (P2-N3).
    * Re-fit the speed lever against a launch monitor (FR-11) and the impact
      thresholds (HW-7); feed both back into the simulator.
@@ -128,6 +132,11 @@ to close when laid out (clamp concept open: the user's decision).
   `hw/kicad_export.py` finds `kicad-cli` there, or through the `KICAD_CLI` variable.
   KiCad's default global library tables were copied to `%APPDATA%\kicad\10.0`.
 * Part 1: `python -m pytest sim/tests`; `python sim/compare_cpp.py --float --capture`.
+* Cloud (Linux) session: `bash sim/setup_env.sh /home/user/venvs/golfsim`, then
+  `/home/user/venvs/golfsim/bin/pip install ziglang platformio`. `pio` also needs
+  `api.registry.platformio.org` and `dl.registry.platformio.org` in the environment's network
+  access.
+* Raw data (P0): `python sim/raw_report.py bench|swing|sixface … [--out DIR]` (docs/03 §3.1, §7).
 * Part 3: `python sim/clamp_mech.py` (clamp mechanism, strap friction, torsion-bar and side-module checks, snap fits; ~1 min); `python hw/check.py`; `python hw/kicad_export.py`; firmware `pio run -d firmware -e p3` (and `-e sticks3`); `python sim/product_cad.py` (seconds), then `python sim/study_product.py`
   (≈ 3 min; `--skip-imu` for the quick part).
 * Part 2:

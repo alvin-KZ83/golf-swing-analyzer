@@ -263,9 +263,20 @@ behave as before.
 Rejected motions stay unexportable after P0 (the last accepted swing only). Keeping them needs
 a second buffer in PSRAM; that is a P1 item.
 
+**Status (2026-11-30): a–d written.** The protocol is in [03 §3.1 and §7](03_interfaces.md).
+`raw_begin` also carries the mount rotation, calibration flag and speed lever the analysis used,
+so the export fills the brief's `R_club_sensor` and `raw_report.py` re-analyses with the
+device's mount. Checks: `pytest sim/tests` 56 pass (the BMI270 host test and seven synthetic
+report tests among them); `compare_cpp.py --float --capture` all match; `web/dev/tests.html`
+13 of 13. **Not yet built with PlatformIO** (§7); `main.cpp` and `imu_bmi270.cpp` pass a
+`g++ -fsyntax-only -Wall -Wextra` check for both boards against stubs. For `p3`, the
+preprocessed `main.cpp` differs from before only by the unused `SwingCapture::windowK0()`
+accessor and two buffer declarations of the same size.
+
 ## 7. Open items for this document
 * The M5Unified 0.3.0 questions in §2.1 (config blob, whether `M5.update()` reads the IMU) need
   the library source from a build. This cloud environment's network policy blocks the
   PlatformIO registry (`api.registry.platformio.org`, `dl.registry.platformio.org`), so no
-  firmware build or library check has run here yet.
+  firmware build or library check has run here yet, P0 included.
+* Every Gate A–H measurement (§5.2) waits for the StickS3.
 * Conflicts 1–5 (§4): the user's decision.

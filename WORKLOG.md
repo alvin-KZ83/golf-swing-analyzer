@@ -1,7 +1,7 @@
 # Work log: the hand-off file (rules in CLAUDE.md)
 
-Updated: 2026-11-30, cloud session. **The desk work for the brief is done.** Everything left
-waits on the user (open questions below) or on the StickS3.
+Updated: 2026-12-02, cloud session. **Current task: a printable StickS3 shaft cradle** (the user
+asked for one, 2026-12-02). The SSE-GL1 desk work is done (plan below).
 
 ## Current task
 The brief's desk work for **Parts 1 and 2** (`sse-gl1-update.md`, StickS3 / BMI270): audit,
@@ -9,7 +9,19 @@ feasibility matrix, P0 capture tooling. Results are in `golf-swing-analyzer/docs
 (audit §2, matrix §3, conflicts §4, measurements §5, P0 §6), `docs/03_interfaces.md` §3.1 and §7,
 `firmware/README.md` and `STATUS.md`.
 
-## Plan
+## Cradle task (2026-12-02)
+- [x] Stick geometry from M5Stack's model-size drawing and IMU axis diagram (docs.m5stack.com,
+  files on m5stack-doc.oss-cn-shenzhen.aliyuncs.com; the user allowed these hosts in the
+  "golf-swing-analyzer" environment). Attaching M5Stack's GitHub hardware repo was refused here.
+- [x] `sim/sticks3_cradle.py` + `sim/tests/test_sticks3_cradle.py` (6 pass); outputs in
+  `sim/out/cad/sticks3_cradle*`. Fit, openings, shafts 12.5–16.5 mm, mesh, mass 32.7 g (HR-2),
+  ties 2 × 100 N OK for target golfers, v0.3 accuracy unchanged at the cradle's IMU radius.
+- [ ] `docs/07_sticks3_cradle.md` (+ sources S15), STATUS, doc 06 (R-5, R-7), firmware README #4.
+- Finding for the user: M5Stack's diagram puts IMU **X** along the stick's long axis (+X toward
+  the USB end); the firmware's nominal mount assumes **Y** = shaft. Calibrate the mount (SR-9)
+  before trusting face / speed; fixing `nominalMount` for the StickS3 is an open question.
+
+## Plan (SSE-GL1 desk work)
 - [x] 1. Firmware audit → doc 06 §2.
 - [x] 2. `docs/06_benchmark.md` v0.1.
 - [x] 3. P0 capture tooling (StickS3 only), a–d → doc 06 §6.

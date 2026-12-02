@@ -1,0 +1,440 @@
+{
+ "params": {
+  "L": 48.0,
+  "W": 24.0,
+  "T": 14.0,
+  "corner_r": 3.0,
+  "key1_h": 1.0,
+  "stick_g": 20.0,
+  "imu_z": 7.0,
+  "clr_y": 0.2,
+  "clr_x": 0.15,
+  "clr_z": 0.15,
+  "wall": 1.5,
+  "floor": 1.6,
+  "end_wall": 2.0,
+  "post": 1.5,
+  "post_inner_y": 6.8,
+  "lip_over": 1.0,
+  "lip_land": 0.3,
+  "lip_end_gap": 6.0,
+  "win_margin": 0.7,
+  "v_half_deg": 45.0,
+  "liner": 1.0,
+  "min_d": 12.5,
+  "max_d": 16.5,
+  "v_half_width": 8.0,
+  "leg": 2.0,
+  "rib_len": 6.0,
+  "floor_win_half": 8.0,
+  "tie_w": 4.8,
+  "chan_w": 5.6,
+  "chan_rim": 1.2,
+  "rim_h": 1.0,
+  "ext_half_w": 9.5,
+  "tie_tension": 100.0,
+  "mu_rubber": 0.6,
+  "mu_tie": 0.25,
+  "roll_deg": 60.0,
+  "density": 1.27,
+  "liner_density": 1.2,
+  "tie_g": 1.2,
+  "mu": 0.4,
+  "safety": 2.0
+ },
+ "ok": true,
+ "stick_overlap_mm3": 0.0,
+ "blocked": {},
+ "lip_to_screen_mm": 2.8000000000000007,
+ "shafts": [
+  {
+   "d": 12.5,
+   "axis_z": -11.85304832720494,
+   "clash_mm3": 0.0,
+   "y_contact": 5.12652416360247,
+   "contact_on_face": true,
+   "gap_to_apex": 4.00304832720494,
+   "stick_back_from_axis": 11.85304832720494,
+   "imu_from_axis": 18.853048327204938,
+   "wrap_deg": 105.99999999999997,
+   "rod_mm3": 0.0
+  },
+  {
+   "d": 13.0,
+   "axis_z": -12.206601717798213,
+   "clash_mm3": 0.0,
+   "y_contact": 5.303300858899107,
+   "contact_on_face": true,
+   "gap_to_apex": 4.106601717798213,
+   "stick_back_from_axis": 12.206601717798213,
+   "imu_from_axis": 19.206601717798215,
+   "wrap_deg": 112.99999999999994,
+   "rod_mm3": 0.0
+  },
+  {
+   "d": 14.5,
+   "axis_z": -13.267261889578036,
+   "clash_mm3": 0.0,
+   "y_contact": 5.833630944789017,
+   "contact_on_face": true,
+   "gap_to_apex": 4.417261889578036,
+   "stick_back_from_axis": 13.267261889578036,
+   "imu_from_axis": 20.267261889578037,
+   "wrap_deg": 132.99999999999991,
+   "rod_mm3": 0.0
+  },
+  {
+   "d": 15.5,
+   "axis_z": -13.974368670764582,
+   "clash_mm3": 0.0,
+   "y_contact": 6.187184335382291,
+   "contact_on_face": true,
+   "gap_to_apex": 4.624368670764582,
+   "stick_back_from_axis": 13.974368670764582,
+   "imu_from_axis": 20.974368670764584,
+   "wrap_deg": 145.0,
+   "rod_mm3": 0.0
+  },
+  {
+   "d": 16.5,
+   "axis_z": -14.68147545195113,
+   "clash_mm3": 0.0,
+   "y_contact": 6.540737725975565,
+   "contact_on_face": true,
+   "gap_to_apex": 4.83147545195113,
+   "stick_back_from_axis": 14.68147545195113,
+   "imu_from_axis": 21.68147545195113,
+   "wrap_deg": 155.99999999999991,
+   "rod_mm3": 0.0
+  }
+ ],
+ "snap_strain_pct": 1.3484997939791974,
+ "mesh_watertight": {
+  "cradle": true,
+  "fit_test": true
+ },
+ "dims": {
+  "x_in": 24.15,
+  "y_in": 12.2,
+  "z_lip": 14.15,
+  "y_out": 13.7,
+  "x_head": -26.15,
+  "x_tail": 25.65,
+  "z_top": 15.65,
+  "z_apex": -1.6,
+  "z_foot": -9.6,
+  "ext": 6.8,
+  "x_min": -32.95,
+  "x_max": 32.45
+ },
+ "length_mm": 65.39999999999999,
+ "height_mm": 25.25,
+ "mass": {
+  "shaft_d": 14.5,
+  "mass_g": 32.716158266372126,
+  "items": [
+   [
+    "cradle",
+    9.83
+   ],
+   [
+    "stick",
+    20.0
+   ],
+   [
+    "liner",
+    0.49
+   ],
+   [
+    "tie",
+    1.2
+   ],
+   [
+    "tie",
+    1.2
+   ]
+  ],
+  "cradle_g": 9.827406059215985,
+  "com_mm": [
+   -0.5830523899174671,
+   -0.1248090606174497,
+   2.6762401540622287
+  ],
+  "com_from_axis_mm": [
+   -0.1248090606174497,
+   15.943502043640265
+  ],
+  "I_com_g_mm2": [
+   [
+    4424.3606386402025,
+    17.148187217944447,
+    53.62552295417174
+   ],
+   [
+    17.148187217944447,
+    12886.315403120958,
+    25.381721958888917
+   ],
+   [
+    53.62552295417174,
+    25.381721958888917,
+    12018.012812235696
+   ]
+  ],
+  "imu_from_axis_mm": 20.267261889578037
+ },
+ "loads": {
+  "need_target": 547.3777528360682,
+  "need_all": 896.6570657325913,
+  "worst_target": "male_avg/driver",
+  "worst_all": "long_drive/driver",
+  "f_off_max": 1.9851039648149866,
+  "f_ax_max": 28.515076018066598,
+  "rows": [
+   {
+    "golfer": "beginner",
+    "club": "driver",
+    "f_peak_g": 103.84,
+    "shock_g": 36.07,
+    "F_ax": 8.61,
+    "T_roll": 560.37,
+    "F_off": 1.99,
+    "N_req": 193.02,
+    "roll": 60.0,
+    "at": "impact",
+    "speed": 68.98
+   },
+   {
+    "golfer": "female_15hcp",
+    "club": "driver",
+    "f_peak_g": 118.41,
+    "shock_g": 42.46,
+    "F_ax": 11.24,
+    "T_roll": 661.88,
+    "F_off": 1.23,
+    "N_req": 228.29,
+    "roll": 60.0,
+    "at": "impact",
+    "speed": 81.21
+   },
+   {
+    "golfer": "male_avg",
+    "club": "driver",
+    "f_peak_g": 142.65,
+    "shock_g": 50.59,
+    "F_ax": 14.33,
+    "T_roll": 792.68,
+    "F_off": 0.9,
+    "N_req": 273.69,
+    "roll": 60.0,
+    "at": "impact",
+    "speed": 96.75
+   },
+   {
+    "golfer": "scratch",
+    "club": "driver",
+    "f_peak_g": 166.41,
+    "shock_g": 58.45,
+    "F_ax": 18.63,
+    "T_roll": 935.0,
+    "F_off": 1.01,
+    "N_req": 323.43,
+    "roll": 60.0,
+    "at": "impact",
+    "speed": 111.78
+   },
+   {
+    "golfer": "tour",
+    "club": "driver",
+    "f_peak_g": 180.6,
+    "shock_g": 63.08,
+    "F_ax": 20.35,
+    "T_roll": 1018.96,
+    "F_off": 0.89,
+    "N_req": 352.49,
+    "roll": 60.0,
+    "at": "impact",
+    "speed": 120.63
+   },
+   {
+    "golfer": "long_drive",
+    "club": "driver",
+    "f_peak_g": 225.99,
+    "shock_g": 77.12,
+    "F_ax": 28.52,
+    "T_roll": 1292.95,
+    "F_off": 1.5,
+    "N_req": 448.33,
+    "roll": 60.0,
+    "at": "impact",
+    "speed": 147.49
+   },
+   {
+    "golfer": "beginner",
+    "club": "7iron",
+    "f_peak_g": 80.73,
+    "shock_g": 28.51,
+    "F_ax": 7.61,
+    "T_roll": 440.93,
+    "F_off": 1.51,
+    "N_req": 152.12,
+    "roll": 60.0,
+    "at": "impact",
+    "speed": 54.52
+   },
+   {
+    "golfer": "male_avg",
+    "club": "7iron",
+    "f_peak_g": 111.07,
+    "shock_g": 39.81,
+    "F_ax": 12.65,
+    "T_roll": 627.84,
+    "F_off": 0.71,
+    "N_req": 217.21,
+    "roll": 60.0,
+    "at": "impact",
+    "speed": 75.14
+   },
+   {
+    "golfer": "scratch",
+    "club": "7iron",
+    "f_peak_g": 134.67,
+    "shock_g": 46.85,
+    "F_ax": 16.85,
+    "T_roll": 754.23,
+    "F_off": 0.75,
+    "N_req": 261.58,
+    "roll": 60.0,
+    "at": "impact",
+    "speed": 89.6
+   },
+   {
+    "golfer": "male_avg",
+    "club": "wedge",
+    "f_peak_g": 96.57,
+    "shock_g": 36.52,
+    "F_ax": 11.61,
+    "T_roll": 546.74,
+    "F_off": 0.89,
+    "N_req": 189.36,
+    "roll": 60.0,
+    "at": "impact",
+    "speed": 69.12
+   },
+   {
+    "golfer": "putt",
+    "club": "putter",
+    "f_peak_g": 9.17,
+    "shock_g": 2.22,
+    "F_ax": 0.63,
+    "T_roll": 46.22,
+    "F_off": 0.0,
+    "N_req": 15.89,
+    "roll": 60.0,
+    "at": "impact",
+    "speed": 0
+   }
+  ]
+ },
+ "ties": {
+  "t_head": 100.0,
+  "two_ties_normal_min": 652.1171491158823,
+  "two_ties_normal_max": 1097.8665678064108,
+  "ok_target": true,
+  "ok_all": false,
+  "t_needed_target": 83.93856128123359,
+  "t_needed_all": 137.4993844201533,
+  "t_needed_target_rubber": 55.959040854155724
+ },
+ "accuracy": {
+  "design (13 mm)": {
+   "beginner/driver": {
+    "detected": "20/20",
+    "impact": 20,
+    "tempo": 0.01606325818840038,
+    "back_ms": 4.373046882819709,
+    "down_ms": 1.6961247502976426,
+    "speed_pct": 3.1435928422071293,
+    "face_deg": 1.0112697846948002,
+    "acc_sat_ms": 34.57148366333159
+   },
+   "female_15hcp/driver": {
+    "detected": "20/20",
+    "impact": 20,
+    "tempo": 0.016796890738095895,
+    "back_ms": 3.112946353858726,
+    "down_ms": 1.3877685704685923,
+    "speed_pct": 2.272996602417482,
+    "face_deg": 0.9637455718892517,
+    "acc_sat_ms": 49.64093590794427
+   },
+   "male_avg/driver": {
+    "detected": "20/20",
+    "impact": 20,
+    "tempo": 0.01882324627496759,
+    "back_ms": 2.862699727181134,
+    "down_ms": 1.3082794573186396,
+    "speed_pct": 2.43770857878657,
+    "face_deg": 1.0389462389018085,
+    "acc_sat_ms": 51.886877386104516
+   },
+   "male_avg/7iron": {
+    "detected": "20/20",
+    "impact": 20,
+    "tempo": 0.020393831180133336,
+    "back_ms": 3.0248367497659636,
+    "down_ms": 1.3490522917205539,
+    "speed_pct": 2.5892184438976042,
+    "face_deg": 1.2193149825915524,
+    "acc_sat_ms": 48.91435510229332
+   }
+  },
+  "cradle (20 mm)": {
+   "beginner/driver": {
+    "detected": "20/20",
+    "impact": 20,
+    "tempo": 0.01606325818840038,
+    "back_ms": 4.373046882819709,
+    "down_ms": 1.6961247502976426,
+    "speed_pct": 3.1403102998299017,
+    "face_deg": 1.0114593017703213,
+    "acc_sat_ms": 35.97491376407123
+   },
+   "female_15hcp/driver": {
+    "detected": "20/20",
+    "impact": 20,
+    "tempo": 0.016796890738095895,
+    "back_ms": 3.112946353858726,
+    "down_ms": 1.3877685704685923,
+    "speed_pct": 2.27109978657387,
+    "face_deg": 0.9628322626995656,
+    "acc_sat_ms": 51.21258119246354
+   },
+   "male_avg/driver": {
+    "detected": "20/20",
+    "impact": 20,
+    "tempo": 0.01882324627496759,
+    "back_ms": 2.862699727181134,
+    "down_ms": 1.3282156519096728,
+    "speed_pct": 3.3494531923443573,
+    "face_deg": 1.345933160174673,
+    "acc_sat_ms": 53.4432120351554
+   },
+   "male_avg/7iron": {
+    "detected": "20/20",
+    "impact": 20,
+    "tempo": 0.020393831180133336,
+    "back_ms": 3.0248367497659636,
+    "down_ms": 1.3490522917205539,
+    "speed_pct": 2.585064484226636,
+    "face_deg": 0.856894243482551,
+    "acc_sat_ms": 50.28858625521143
+   }
+  }
+ },
+ "stl_mass_g": {
+  "sticks3_cradle.stl": 9.83,
+  "sticks3_cradle_fit_test.stl": 0.68
+ },
+ "geometry_ok": true
+}

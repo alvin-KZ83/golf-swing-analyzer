@@ -47,6 +47,12 @@ Written up in doc 06 §4. Nothing has been changed for them.
   the `p3` build get them too (one `#if` in `main.cpp`)?
 * Bump the firmware version for P0 (shared with `p3`)?
 * The Part 3 lighter-clamp study was paused until this desk work was done. Resume it?
+* **No printable StickS3 mount exists (checked 2026-12-02).** The only STLs
+  (`sim/out/cad/case_top.stl`, `case_bottom.stl`) are the Part 3 product case (52 × 25 × 13.7 mm,
+  own board); the StickS3 (48 × 24 × 15 mm) does not fit, and that CAD still has the v0.3 band
+  found not buildable. The StickS3 clamp exists only as notes (doc 01 §3.4). The brief mentions
+  an "existing Club Hugger mount", which is not in this repository. Does the user have it, or
+  should a StickS3 cradle (and a six-face calibration jig) be drawn?
 
 ## Resolved
 * **Cloud GitHub access (2026-11-30):** the Claude GitHub app is installed on

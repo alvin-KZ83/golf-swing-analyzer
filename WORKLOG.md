@@ -16,7 +16,9 @@ feasibility matrix, P0 capture tooling. Results are in `golf-swing-analyzer/docs
 - [x] `sim/sticks3_cradle.py` + `sim/tests/test_sticks3_cradle.py` (6 pass); outputs in
   `sim/out/cad/sticks3_cradle*`. Fit, openings, shafts 12.5–16.5 mm, mesh, mass 32.7 g (HR-2),
   ties 2 × 100 N OK for target golfers, v0.3 accuracy unchanged at the cradle's IMU radius.
-- [ ] `docs/07_sticks3_cradle.md` (+ sources S15), STATUS, doc 06 (R-5, R-7), firmware README #4.
+- [x] `docs/07_sticks3_cradle.md` v0.1 (+ sources S15), pointers in doc 01 §3.4 (HW-1), doc 06
+  (R-5, R-7), firmware README #4, STATUS. `pytest sim/tests`: 62 passed.
+- Waiting on the user: print the fit test, then the cradle; answer C-5 (nominal mount).
 - Finding for the user: M5Stack's diagram puts IMU **X** along the stick's long axis (+X toward
   the USB end); the firmware's nominal mount assumes **Y** = shaft. Calibrate the mount (SR-9)
   before trusting face / speed; fixing `nominalMount` for the StickS3 is an open question.
@@ -59,14 +61,13 @@ Written up in doc 06 §4. Nothing has been changed for them.
   the `p3` build get them too (one `#if` in `main.cpp`)?
 * Bump the firmware version for P0 (shared with `p3`)?
 * The Part 3 lighter-clamp study was paused until this desk work was done. Resume it?
-* **No printable StickS3 mount exists (checked 2026-12-02).** The only STLs
-  (`sim/out/cad/case_top.stl`, `case_bottom.stl`) are the Part 3 product case (52 × 25 × 13.7 mm,
-  own board); the StickS3 (48 × 24 × 15 mm) does not fit, and that CAD still has the v0.3 band
-  found not buildable. The StickS3 clamp exists only as notes (doc 01 §3.4). The brief mentions
-  an "existing Club Hugger mount", which is not in this repository. Does the user have it, or
-  should a StickS3 cradle (and a six-face calibration jig) be drawn?
+* StickS3 nominal mount (doc 07 C-5): give the StickS3 build a board-specific nominal mount with
+  +X along the shaft toward the grip (M5Stack's axis diagram), or keep relying on the per-club
+  calibration (SR-9)? Best confirmed with HW-1 on the real stick first.
 
 ## Resolved
+* **StickS3 mount (2026-12-02):** no printable mount existed; the user asked for one. Drawn:
+  doc 07, `sim/sticks3_cradle.py`.
 * **Cloud GitHub access (2026-11-30):** the Claude GitHub app is installed on
   `alvin-KZ83/golf-swing-analyzer` with write access; this session cloned and pushed to `main`.
 

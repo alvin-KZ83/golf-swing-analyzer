@@ -239,9 +239,9 @@ column says what will capture it: P0 is §6.
 | R-2 | Fresh sample rate, poll jitter, FIFO high-water, gaps and loss at 200 / 400 / 800 / 1600 Hz; with BLE, screen and (later) microphone, separately and together | ODR ±1.7 % datasheet; 47 % I2C load estimate (design §3.6) | A | HW-3, README 2–3 | P0 a, b, d |
 | R-3 | Static noise, gyro bias and its drift over a session and with temperature | datasheet (design §3.2) | A, B | HW-2 | P0 b, d |
 | R-4 | Hand tremor at address; address thresholds | 0.8 °/s rms [A]; 8 dps / 0.08 g (`swing_capture.h`, `swing_core.h`) | C | HW-2b | P0 c, d |
-| R-5 | Sensor axes against the case | nominal mount: sensor Y = shaft (`swing_core.cpp` `nominalMount`) | B | HW-1 | P0 b |
+| R-5 | Sensor axes against the case. **M5Stack's diagram [S15] (2026-12-02): X along the long axis, toward the USB end**, so the nominal mount's Y = shaft is wrong for the StickS3 (doc 07 §4); confirm on the stick | nominal mount: sensor Y = shaft (`swing_core.cpp` `nominalMount`) | B | HW-1 | P0 b |
 | R-6 | Six-face accel offsets, scales and residuals | none (datasheet ±20 mg, ±0.4 %) | B | new | P0 b, d |
-| R-7 | Mount: mass of device + cradle + fasteners; offset from the shaft axis; position below the grip; roll; repeatability after remounting; slip | 13 mm, 0.205 m, 60° (`app_config.h`) [A]; HR-2 ≤ 35 g | B, H | HW-6, HW-8 | ruler and scale; P0 b for the remounts |
+| R-7 | Mount: mass of device + cradle + fasteners; offset from the shaft axis; position below the grip; roll; repeatability after remounting; slip | 13 mm, 0.205 m, 60° (`app_config.h`) [A]; HR-2 ≤ 35 g. The printable cradle (doc 07) models 32.7 g, the IMU ≈ 20 mm from the axis, ≈ 0.22 m below the hands | B, H | HW-6, HW-8 | ruler and scale; P0 b for the remounts |
 | R-8 | Club geometry: sensor-to-head vector per club | lengths and levers (`app_config.h` `kClubs`) [A] | F | — | tape measure, then FR-11 |
 | R-9 | Clipping by axis, sign, phase and longest run at rising speeds, 7-iron and driver | simulator: gyro clips ≥ ≈ 93 mph driver, accel ≥ ≈ 63 mph (R1, R2) | D | HW-4, HW-8 | P0 c, d |
 | R-10 | Impact signature: ball vs mat / ground vs dry swing | SR-13 thresholds 6 g/ms, 80 °/s per ms [A] | C | HW-7 | P0 c, d + labels |

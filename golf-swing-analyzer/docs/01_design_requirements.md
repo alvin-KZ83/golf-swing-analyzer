@@ -181,6 +181,10 @@ Device axes relative to the club: the stick's long axis lies along the shaft.
 > **To check on hardware (HW-1):** the BMI270 axis directions relative to the
 > StickS3 case. They are not published. Test: lay the stick flat with the
 > screen up and see which axis reads +1 g, then repeat for each face.
+> **[2026-12-02] M5Stack now publishes them [S15]:** X along the long axis toward
+> the USB end, Z out of the screen, so **X**, not Y, lies along the shaft. Still
+> confirm with HW-1. The printable StickS3 cradle and its roll arrow are in
+> [07_sticks3_cradle.md](07_sticks3_cradle.md).
 
 ### 3.5 Power budget (estimate, to measure in HW-5)
 

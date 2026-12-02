@@ -11,6 +11,10 @@ to close when laid out (clamp concept open: the user's decision).
   benchmark for the existing StickS3 / BMI270, and applies to **Parts 1 and 2 only**. Part 3
   stays our own device. The brief comes first; the Part 3 study of a lighter clamp close to the
   shaft is paused. If the scope is unclear, ask the user.
+* **StickS3 shaft cradle (2026-12-02): `docs/07_sticks3_cradle.md` v0.1**, model
+  `sim/sticks3_cradle.py`, STLs in `sim/out/cad/sticks3_cradle*.stl`. Snap-in tray on a lined
+  V-groove, two zip ties, roll arrow; 32.7 g with the stick. Not yet printed. M5Stack's IMU
+  diagram puts X (not Y) along the stick: calibrate the mount per club.
 * **Benchmark and audit (2026-11-30): `docs/06_benchmark.md` v0.1.** Firmware audit against the
   brief, feasibility matrix of the SSE-GL1 outputs, five brief-vs-design conflicts (open, for the
   user), missing real-world measurements mapped to gates A–H and HW-1…HW-8. Next: P0 capture
@@ -20,7 +24,7 @@ to close when laid out (clamp concept open: the user's decision).
 | Part | State |
 |------|-------|
 | Part 1 design | **v0.3** in `docs/01_design_requirements.md`; iterations in `docs/02_iteration_log.md` |
-| Part 1 simulation | `pytest sim/tests` passes (56 tests, all parts). v0.3 meets every requirement for beginner / female 15 hcp / average male (driver ≤ ≈ 100 mph, irons ≤ ≈ 75 mph). Tempo is accurate at every speed |
+| Part 1 simulation | `pytest sim/tests` passes (62 tests, all parts). v0.3 meets every requirement for beginner / female 15 hcp / average male (driver ≤ ≈ 100 mph, irons ≤ ≈ 75 mph). Tempo is accurate at every speed |
 | C++ analysis | Matches Python on 14 test recordings (double, float, streaming capture) |
 | **Part 2 design** | **v0.3** in `docs/04_presentation_design.md`: coverage zones, one cue per swing, 3 feedback modes, phone and device screens. All checks pass (§8 there) |
 | Firmware | Two builds from one source tree via a board layer (`board.h`):<br>• `sticks3` (M5Unified): 941.2 kB flash, 38.9 kB RAM (with P0, built 2026-11-30);<br>• `p3` (product board: LSM6DSV320X driver, ST7789 via M5GFX, power management): 766.7 kB, 34.5 kB RAM (unchanged by P0 apart from 4 bytes of code).<br>Zones, feedback modes and the screen are in both. **Neither has run on hardware yet**.<br>**P0 (StickS3, `docs/06_benchmark.md` §6):** full BMI270 register readback, I2C / FIFO diagnostics in `status`, `bench <hz> <s>` over USB serial (200–1600 Hz, framed dump with CRC32), raw swing export with `k0`, gaps and the mount; host tool `sim/raw_report.py` |
@@ -85,7 +89,7 @@ to close when laid out (clamp concept open: the user's decision).
     The CAD still shows the v0.3 band.
 * **Snap fits (v0.6):** 4 hooks, 1.33 % strain (1.5 % allowed), retention 183 N; checked
   for clashes in CAD, including while snapping in.
-* `pytest sim/tests`: 56 pass (2026-11-30).
+* `pytest sim/tests`: 62 pass (2026-12-02; 6 of them the StickS3 cradle).
 ## Part 2 checks (all in the virtual environment)
 * `web/dev/tests.html`: 13 checks pass (IR-3 raw export added 2026-11-30).
   * UX-3 on 120 simulated learners.
@@ -111,6 +115,7 @@ to close when laid out (clamp concept open: the user's decision).
    * First boards: flash `p3`, then check `WHO_AM_I`, the FIFO tags, display offset,
      backlight, battery cut-off and wake-up.
 2. **When the StickS3 arrives** (the plan for the brief's gates: `docs/06_benchmark.md` §5):
+   * Print the cradle's fit test, then the cradle (`docs/07_sticks3_cradle.md` §5–6).
    * Flash, and run the "to check first" list in `firmware/README.md`.
    * Gate A first: `bench 1600 30` (and 200 / 400 / 800) still on the desk, with BLE connected,
      then `python sim/raw_report.py bench <serial log>`. Then six-face (`raw_report.py sixface`),

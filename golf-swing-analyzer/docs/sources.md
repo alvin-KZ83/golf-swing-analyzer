@@ -21,6 +21,7 @@ that still has to be checked against real hardware.
 | S12 | STMicroelectronics, *LSM6DSV320X* product page and datasheet DS14623 — https://www.st.com/en/mems-and-sensors/lsm6dsv320x.html | [P] Part 3 candidate: gyro up to ±4000 dps, low-g accel ±2–16 g, high-g accel ±32–320 g |
 | S13 | R&A / USGA *Equipment Rules* — https://www.randa.org/en/rog/2023/rules/equipment-rules | [P] Ball mass ≤ 45.93 g; driver face COR ≤ 0.830; max club length 48 in |
 | S14 | Cochran & Stobbs, *The Search for the Perfect Swing* (1968) — book, not checked online | [A] Impact lasts ≈ 0.45 ms; the double-pendulum swing model |
+| S15 | M5Stack, *StickS3 (K150)* model-size drawing (K150-sticks3.pdf) and IMU axis diagram (IMU-StickS3.jpg), linked from https://docs.m5stack.com/en/core/StickS3 (files on m5stack-doc.oss-cn-shenzhen.aliyuncs.com/1207/), read 2026-12-02 | [P] Case 48 × 24 × 14 mm + 1 mm front key, R3 corners; positions of the screen, KEY1, KEY2, power key, USB-C, HY2.0, Hat2 header, back magnet and M2 holes; IMU axes X along the long axis toward the USB end, Z out of the screen (doc 07 §2) |
 
 Typical club dimensions (driver 45.5 in, 7-iron 37 in, wedge 35.5 in, putter
 34 in) and grip/hand positions are **[A]**. The firmware takes them from a

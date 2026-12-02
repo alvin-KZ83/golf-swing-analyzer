@@ -23,6 +23,19 @@ feasibility matrix, P0 capture tooling. Results are in `golf-swing-analyzer/docs
   the USB end); the firmware's nominal mount assumes **Y** = shaft. Calibrate the mount (SR-9)
   before trusting face / speed; fixing `nominalMount` for the StickS3 is an open question.
 
+## StickC Plus2 question (2026-12-02, answered in chat, not built)
+The user asked whether the current version works on an M5StickC Plus2. Not drop-in. From M5Stack's
+Plus2 page and M5Unified 0.3.0's source:
+* Same: 1.14" 135x240 ST7789 screen (ui.cpp), front + side keys, BLE, M5Unified support
+  (board_M5StickCPlus2), 48 x 24 mm footprint, gyro +-2000 dps / accel +-16 g with the same LSBs.
+* Different: original ESP32 (ESP32-PICO-V3-02, BLE 4.2, USB through a serial chip), 2 MB PSRAM
+  (buffers like p3's), MPU6886 instead of BMI270 (new driver; FIFO without skip-frame counts;
+  M5Unified's driver says the sample-rate divider needs the DLPF, so ~1 kHz with ~176 Hz bandwidth
+  vs 1600 Hz / 557 Hz: impact timing and face angle need a simulator check first), no PMIC
+  (hold pin G4, battery on an ADC), 200 mAh, 13.5 mm thick, 16.7 g, different key positions
+  (cradle needs its drawing and a re-run).
+* Offered: a simulator study (MPU6886 at 1 kHz) and/or a `stickc_plus2` build. Waiting on the user.
+
 ## Plan (SSE-GL1 desk work)
 - [x] 1. Firmware audit → doc 06 §2.
 - [x] 2. `docs/06_benchmark.md` v0.1.

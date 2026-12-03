@@ -90,6 +90,10 @@ struct LastWindow {
 LastWindow g_lw[2];                  // [0] the last swing, [1] the last reject
 int g_lw_latest = -1;                // which of the two came last
 int32_t g_win_k0 = 0;                // absolute sample index of the window's first sample
+// club trace of the last window for the 3D view (docs/09 step F; set by analysisTask, sent after
+// the swing record)
+swing::ClubTrace g_trace;
+bool g_trace_ok = false;
 // mount and speed lever the analysis used (set by analysisTask)
 double g_cur_R[3][3];
 double g_cur_lever = 0;
@@ -773,6 +777,30 @@ void keepLast(bool swing_found, uint32_t id, const swing::WindowRecord& w, doubl
   xSemaphoreGive(g_last_mtx);
 }
 
+// {"t":"trace"} (docs/03 §5.2): the club -> world quaternions of g_trace as base64 of int16 LE
+// (w x y z per point, scale 32767), sent right after the swing record with the same id.
+void sendTrace(uint32_t id) {
+  static const char kB64[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+  static char b[128 + (sizeof g_trace.q + 2) / 3 * 4];
+  const swing::ClubTrace& tr = g_trace;
+  int n = snprintf(b, sizeof b, "{\"t\":\"trace\",\"id\":%lu,\"t0\":%.4f,\"dt\":%.6f,\"n\":%u,\"q\":\"",
+                   static_cast<unsigned long>(id), tr.t0, tr.dt, static_cast<unsigned>(tr.n));
+  if (n <= 0) return;
+  const uint8_t* d = reinterpret_cast<const uint8_t*>(tr.q);  // the ESP32 is little endian
+  const size_t len = tr.n * 8;
+  for (size_t i = 0; i < len; i += 3) {
+    const uint32_t v = (d[i] << 16) | ((i + 1 < len ? d[i + 1] : 0) << 8) | (i + 2 < len ? d[i + 2] : 0);
+    b[n++] = kB64[(v >> 18) & 63];
+    b[n++] = kB64[(v >> 12) & 63];
+    b[n++] = i + 1 < len ? kB64[(v >> 6) & 63] : '=';
+    b[n++] = i + 2 < len ? kB64[v & 63] : '=';
+  }
+  b[n++] = '"';
+  b[n++] = '}';
+  b[n] = 0;
+  ble::sendJson(b, n);
+}
+
 void handleWindow(const swing::WindowRecord& w, double fs) {
   using swing::LcClass;
   static char rec[swing::kWindowJsonMax];
@@ -849,6 +877,10 @@ void handleWindow(const swing::WindowRecord& w, double fs) {
     g_view_dirty = true;
   }
   if (n > 0) ble::sendJson(rec, n);  // after the motion has finished (SR-7)
+  if (found && g_trace_ok) {
+    Serial.printf("trace: %u points every %.1f ms\n", static_cast<unsigned>(g_trace.n), g_trace.dt * 1000);
+    sendTrace(meta.id);  // the 3D view; not stored in flash
+  }
 }
 #endif
 
@@ -877,6 +909,7 @@ void analysisTask(void*) {
 #if GS_P0
     const swing::LifecycleConfig lc = lcConfig(g_cur_putt, in.fs);
     swing::analyzeWindow(*g_an, in, cfg, lc, g_win_info, rec);
+    g_trace_ok = rec.has_main && swing::isSwingClass(rec.cls) && g_an->clubTrace(in, cfg, rec.main, g_trace);
     const uint32_t dt = millis() - t0;
     handleWindow(rec, in.fs);
     Serial.printf("window %s, end %s, analysis %u ms (SR-6 <= 200 ms), %u samples, stack free %u\n",

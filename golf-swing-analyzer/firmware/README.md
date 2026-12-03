@@ -30,6 +30,9 @@ Board differences live in `src/board.h` (`board_sticks3.cpp`, `board_p3.cpp`),
   4 bytes of code more than before P0).
 
 ## Build and flash
+First time with a StickS3: follow [docs/08_bringup.md](../docs/08_bringup.md) (flashing from Chrome
+without PlatformIO, the app, the first checks).
+
 ```powershell
 pip install platformio
 cd firmware
@@ -86,7 +89,9 @@ Open the serial monitor (`pio device monitor`) and type a command (docs/03_inter
 | `bench <hz> <seconds>` | 200, 400, 800 or 1600 Hz for 1–60 s. Swing capture pauses; the raw frames and one record per FIFO poll go to PSRAM; 1600 Hz is restored; the run is dumped as text with a CRC32 |
 | `regs` | The last register readback |
 
-Save the monitor output to a file (`pio device monitor | tee bench.log`), then:
+Simplest: `python sim/bench_capture.py --port COMx bench 1600 30` sends the command, saves the dump
+under `logs/`, checks the CRC and prints the report. By hand: save the monitor output to a file,
+then:
 ```bash
 python sim/raw_report.py bench bench.log --out reports/bench
 ```

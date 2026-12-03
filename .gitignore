@@ -7,3 +7,9 @@ __pycache__/
 # Python virtual environments
 .venv/
 venv/
+
+# Merged firmware images for the web flasher (docs/08_bringup.md); sent separately, not committed
+golf-swing-analyzer/firmware/dist/
+# Bench logs and reports written by sim/bench_capture.py and sim/raw_report.py on the PC
+logs/
+reports/

@@ -1,7 +1,27 @@
 # Work log: the hand-off file (rules in CLAUDE.md)
 
-Updated: 2026-12-02, cloud session. **Current task: a printable StickS3 shaft cradle** (the user
-asked for one, 2026-12-02). The SSE-GL1 desk work is done (plan below).
+Updated: 2026-12-03, cloud session. **The StickS3 has arrived.** Current task: prepare the user to
+install Parts 1 and 2 (done: `docs/08_bringup.md`, `sim/bench_capture.py`, merged firmware image
+sent in chat) and answer the Koei clamp question (below). Next: the user's first hardware results.
+
+## Bring-up (2026-12-03)
+- [x] Firmware rebuilt at `6b278f8` (no source change since P0): merged image for Espressif's web
+  flasher (offset 0x0, sha256 99d67db9…), in `firmware/dist/` (git-ignored), sent to the user.
+- [x] `docs/08_bringup.md`: flash (web flasher or PlatformIO), boot checks, app on GitHub Pages
+  (the user enables Pages: Settings → Pages → main / root; `.nojekyll` added; the proxy here
+  cannot change repo settings), bench runs A1–A3 + HW-1 axes + six-face, cradle, SR-9, first
+  swings, troubleshooting.
+- [x] `sim/bench_capture.py` (+ 3 tests with a fake port): sends `bench`, saves the dump, checks
+  CRC, prints the report. Opens the port with DTR/RTS low (no reset).
+- The user's computer was not connected to this session (no Remote Control folders), so nothing
+  was flashed from here.
+- **Koei KFBS22B-70-U-BK-SB clamp** (user found it on amazon.jp): spec sheet for that exact part
+  not found (family: anti-vibration resin pipe clamp with a W3/8 or M10 mount, for cameras and
+  hanging pipes). Answer given: testing the S3 on a shaft is Parts 1–2 work and the cradle is made
+  for it; the Koei clamp is usable only if its bore fits ~14–16 mm shafts, its rubber is a thin
+  firm liner (not a soft isolator), and the stick is held rigidly on its mount within ~35 g total.
+  For Part 3 it could serve as a friction / slip test fixture (HW-P9), not as the clamp. Waiting
+  for the listing's bore, rubber, weight and thread.
 
 ## Current task
 The brief's desk work for **Parts 1 and 2** (`sse-gl1-update.md`, StickS3 / BMI270): audit,
@@ -54,6 +74,10 @@ Plus2 page and M5Unified 0.3.0's source:
 Next: the StickS3 day (STATUS "Next" 2: Gate A bench runs first, with `sim/raw_report.py`).
 
 ## Notes for the next session
+* **`pytest sim/tests` rewrites Part 3 files** (`test_kicad`: new UUIDs in `hw/kicad/golfsense.kicad_*`
+  and, without KiCad, a re-rendered `golfsense_preview.png`). Restore them before committing
+  (`git checkout -- golf-swing-analyzer/hw/kicad/`). Two commits on 2026-11-30/12-02 carried this
+  churn by mistake; restored to `a63b59f` on 2026-12-03.
 * **`p3` unchanged check:** build `-e p3` in a worktree of `a63b59f` and now, compare
   `xtensa-esp32s3-elf-size -A` sections (today: `.flash.text` +4 bytes, the rest identical).
 * The firmware still reports version 0.4.0: `app::kFwVersion` is shared with `p3`, so a bump

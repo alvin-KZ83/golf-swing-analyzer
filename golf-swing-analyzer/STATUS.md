@@ -114,7 +114,9 @@ to close when laid out (clamp concept open: the user's decision).
    * Print a prototype; run HW-P9 (strap) first, then HW-P1/P2/P4.
    * First boards: flash `p3`, then check `WHO_AM_I`, the FIFO tags, display offset,
      backlight, battery cut-off and wake-up.
-2. **When the StickS3 arrives** (the plan for the brief's gates: `docs/06_benchmark.md` §5):
+2. **The StickS3 has arrived (2026-12-03). Bring-up guide: `docs/08_bringup.md`** (flash from
+   Chrome with the merged image, the app on GitHub Pages, bench checks with `sim/bench_capture.py`,
+   cradle, mount calibration, first swings). The plan for the brief's gates: `docs/06_benchmark.md` §5:
    * Print the cradle's fit test, then the cradle (`docs/07_sticks3_cradle.md` §5–6).
    * Flash, and run the "to check first" list in `firmware/README.md`.
    * Gate A first: `bench 1600 30` (and 200 / 400 / 800) still on the desk, with BLE connected,

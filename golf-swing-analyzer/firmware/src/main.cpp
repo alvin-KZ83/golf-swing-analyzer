@@ -30,6 +30,7 @@
 // P0 capture tooling (docs/06_benchmark.md §6): bench runs, IMU diagnostics, raw export with
 // k0 and gaps. StickS3 only; the p3 build is unchanged.
 #include <esp_heap_caps.h>
+#include <esp_system.h>
 #include <esp_timer.h>
 
 #include "bench_dump.h"
@@ -309,14 +310,39 @@ void sendStatus() {
   if (n > 0) ble::sendJson(b, n);
 }
 
+#if GS_P0
+// Why the chip last started (StickS3 bring-up: a reset after each swing, 2026-12-03).
+const char* resetReasonName() {
+  switch (esp_reset_reason()) {
+    case ESP_RST_POWERON: return "power_on";
+    case ESP_RST_SW: return "software";
+    case ESP_RST_PANIC: return "panic";
+    case ESP_RST_INT_WDT: return "int_wdt";
+    case ESP_RST_TASK_WDT: return "task_wdt";
+    case ESP_RST_WDT: return "wdt";
+    case ESP_RST_DEEPSLEEP: return "deep_sleep";
+    case ESP_RST_BROWNOUT: return "brownout";
+    default: return "other";
+  }
+}
+#endif
+
 void sendHello() {
-  char b[200];
-  const int n = snprintf(b, sizeof b,
-                         "{\"t\":\"hello\",\"fw\":\"%s\",\"proto\":%d,\"imu\":\"%s\",\"odr\":%.0f,"
-                         "\"name\":\"%s\",\"mount\":\"shaft clamp, %.0f deg roll\"}",
-                         app::kFwVersion, app::kProtoVersion, app::kImuName, app::kOdrNominal, g_name,
-                         app::kMountRollDeg);
-  if (n > 0) ble::sendJson(b, n);
+  char b[240];
+  int n = snprintf(b, sizeof b,
+                   "{\"t\":\"hello\",\"fw\":\"%s\",\"proto\":%d,\"imu\":\"%s\",\"odr\":%.0f,"
+                   "\"name\":\"%s\",\"mount\":\"shaft clamp, %.0f deg roll\"",
+                   app::kFwVersion, app::kProtoVersion, app::kImuName, app::kOdrNominal, g_name,
+                   app::kMountRollDeg);
+#if GS_P0
+  if (n > 0 && n < static_cast<int>(sizeof b))
+    n += snprintf(b + n, sizeof b - n, ",\"rst\":\"%s\"", resetReasonName());
+#endif
+  if (n > 0 && n + 1 < static_cast<int>(sizeof b)) {
+    b[n++] = '}';
+    b[n] = 0;
+    ble::sendJson(b, n);
+  }
 }
 
 void sendLog(const char* msg) {
@@ -1161,6 +1187,9 @@ void setup() {
   g_win_ready = xSemaphoreCreateBinary();
   ui::begin();
 
+#if GS_P0
+  Serial.printf("reset reason: %s\n", resetReasonName());
+#endif
   if (!store::begin()) Serial.println("LittleFS mount failed");
   store::load(g_set);
 
@@ -1212,7 +1241,10 @@ void setup() {
 
   xTaskCreatePinnedToCore(imuTask, "imu", 6144, nullptr, 5, nullptr, 1);
   // StickS3: analyzeWindow keeps up to 8 results on the stack (2 passes); room to spare
-  xTaskCreatePinnedToCore(analysisTask, "analysis", GS_P0 ? 16384 : 12288, nullptr, 3, nullptr, 0);
+  // StickS3: idle priority, so a long analysis never starves core 0's idle task (the task
+  // watchdog resets the chip after 5 s; the BLE host task still runs above it).
+  xTaskCreatePinnedToCore(analysisTask, "analysis", GS_P0 ? 16384 : 12288, nullptr, GS_P0 ? tskIDLE_PRIORITY : 3,
+                          nullptr, 0);
   updateHeader();
 }
 

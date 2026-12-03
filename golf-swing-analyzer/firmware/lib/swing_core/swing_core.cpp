@@ -100,12 +100,20 @@ size_t searchsorted(const double* t, size_t n, double v) {
   return static_cast<size_t>(std::lower_bound(t, t + n, v) - t);
 }
 
+// x^p for a small integer p >= 1 by multiplication: pow() on doubles is slow on the
+// ESP32-S3 (no double FPU), and the onset fits call it ~10^6 times per swing.
+inline double ipow(double x, int p) {
+  double r = x;
+  for (int i = 1; i < p; ++i) r *= x;
+  return r;
+}
+
 // y(t) = c1 (t-t0)^p1 + c2 (t-t0)^p2, 1-D search over t0 (analysis.py _onset_fit)
 double onsetResid(const double* t, const double* y, size_t m, int p1, int p2, double t0) {
   double s11 = 0, s12 = 0, s22 = 0, b1 = 0, b2 = 0;
   for (size_t i = 0; i < m; ++i) {
     const double x = t[i] - t0;
-    const double a = std::pow(x, p1), b = std::pow(x, p2);
+    const double a = ipow(x, p1), b = ipow(x, p2);
     s11 += a * a;
     s12 += a * b;
     s22 += b * b;
@@ -120,7 +128,7 @@ double onsetResid(const double* t, const double* y, size_t m, int p1, int p2, do
   double r = 0;
   for (size_t i = 0; i < m; ++i) {
     const double x = t[i] - t0;
-    const double e = c1 * std::pow(x, p1) + c2 * std::pow(x, p2) - y[i];
+    const double e = c1 * ipow(x, p1) + c2 * ipow(x, p2) - y[i];
     r += e * e;
   }
   return r;

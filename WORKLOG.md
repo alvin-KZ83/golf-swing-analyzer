@@ -1,7 +1,7 @@
 # Work log: the hand-off file (rules in CLAUDE.md)
 
-Updated: 2026-12-03, cloud session. **Current task: 3D view of the swing (docs/09 step F), shown
-on the app's Now tab below the tempo card** (the user's request, 2026-12-03: "I want the 3d view
+Updated: 2026-12-03, cloud session. **Current task: StickS3 reset after each swing (fix `39f8089` sent, waiting on
+the user's test); then the 3D view of the swing (docs/09 step F), on the app's Now tab below the tempo card** (the user's request, 2026-12-03: "I want the 3d view
 of the swing to be shown below the current swing tempo analysis section. Also, provide me the new
 bin first"). The current bin (c4975ea, A–D) was re-sent first. Scope: StickS3 + app (Parts 1–2);
 `p3` keeps its behaviour. A–D details: `golf-swing-analyzer/docs/09_g32_review.md` §6, `STATUS.md`.
@@ -19,16 +19,29 @@ the analyser's reconstructed rates and bias (`Analyzer::clubTrace`, run right af
   stored with the swing; demo session 8 gets simulated traces; tests.
 - [ ] 3D-5 Docs (03 protocol, 04/09), STATUS, README; checks; merged bin for the user.
 
-## Bin reported corrupt (2026-12-03)
-The user reported "The bin is corrupt" (no details yet) for the re-sent c4975ea merged image. Checked
-here: all four regions (bootloader 0x0, partitions 0x8000, boot_app0 0xe000, app 0x10000) match the
-build byte for byte; esptool 4.9 image_info: bootloader and app checksums and SHA-256 valid; partition
-table valid (8 MB layout); header DIO / 80 MHz / 8 MB, same bootloader bytes as the 6b278f8 image
-that booted. So the file here is good: likely damaged in transfer, or a flasher setting. Sent
-`firmware/dist/golfsense_sticks3_v0.4.0_c4975ea.zip` (merged + 4 parts + SHA256SUMS.txt + FLASH.txt).
-Asked for: the exact error and where it appears, the downloaded file's size and SHA-256.
-3D work paused on the user's stop (3D-2 in progress, on branch `claude/determined-lamport-lf4055` at `8a03ae2`, not on main: `Analyzer::clubTrace`, host print,
-compare_lifecycle trace check; not yet run to the end).
+## Reset after each swing (2026-12-03) — fix sent, waiting on the user's test
+* The "corrupt bin" was a false alarm (the user: "the bin is fine"); the image here was verified
+  region by region (esptool image_info valid).
+* The user then reported: **the stick resets after each swing.** Cause found (most likely; no log
+  yet): the onset fits in `swing_core.cpp` called `std::pow` on doubles ~10^6 times per swing
+  (281 grid points × ~600 samples × 4) and the ESP32-S3 has no double FPU, so one window's
+  analysis could exceed the 5 s task watchdog (`CONFIG_ESP_TASK_WDT_PANIC=1`, idle task CPU0
+  checked) while the analysis task (core 0, priority 3) starved the idle task → reset. The swing
+  path had never run on hardware before (the 6b278f8 image found no swings).
+  Stack checked from the ELF: deepest swing path ~8 kB of 16 kB (not the cause).
+* Fix `39f8089`: `ipow()` by multiplication (shared code; also speeds `p3`; compare_cpp and
+  compare_lifecycle ALL MATCH double + float); StickS3 analysis task at idle priority (can't
+  starve idle0; BLE host still above it); reset reason printed at boot (`reset reason: …`) and in
+  hello (`"rst"`). Builds: sticks3 954.5 kB / 42.6 kB RAM, p3 764.6 kB.
+* Sent `firmware/dist/golfsense_sticks3_v0.4.0_39f8089.zip` (merged sha256 51e6b954…, + parts);
+  ELF kept as `dist/golfsense_sticks3_v0.4.0_39f8089.elf` (git-ignored) to decode a backtrace.
+* Next when the user reports back: if it still resets, ask for the serial log around the reset
+  (panic text + `Backtrace:` line) and decode with `xtensa-esp32s3-elf-addr2line -pfiaC -e <elf>`.
+  Also look at the `analysis N ms` line: SR-6 wants ≤ 200 ms; the analysis still does most of its
+  maths in double (soft-float) — a float pass may be needed.
+* Then resume the 3D work: the WIP commit `8a03ae2` is on `claude/determined-lamport-lf4055`
+  (based on `68a2caa`); bring it onto main (it touches swing_core.cpp too: merge, re-run both
+  compares), then 3D-3..3D-5.
 
 ## Waiting on the user
 1. **Flash and test A–D on the stick.** Merged image `firmware/dist/golfsense_sticks3_v0.4.0_c4975ea_merged.bin`

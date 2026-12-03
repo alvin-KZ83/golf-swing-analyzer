@@ -355,13 +355,15 @@ def analyze_window(rec: ImuRecording, win: Window, acfg: AnalysisConfig, cfg: Li
     main, weak_addr, rejects = None, False, []
     if onset >= 0:
         for pass_cfg, is_weak in ((relaxed, False), (weak, True)):
-            res = analyze(rec, pass_cfg)
+            # one motion from the capture's onset (a pause at the top stays in it); manual
+            # windows: every motion, the largest swing wins
+            res = analyze(rec, pass_cfg, onset_index=None if win.reason == "manual" else onset)
             ok = [r for r in res if r.ok]
             if ok:
                 if win.reason == "manual":
                     main = max(ok, key=lambda r: r.metrics["backswing_deg"])
-                else:   # the swing nearest the capture's onset (a waggle before it is skipped)
-                    main = min(ok, key=lambda r: abs(r.events["t_start"] - t[onset]))
+                else:
+                    main = ok[0]
                 weak_addr = is_weak
                 break
             if not rejects:

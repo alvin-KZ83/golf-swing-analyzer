@@ -15,6 +15,7 @@ from swingsim.imu import simulate_imu
 from swingsim.kinematics import simulate_nonswing, simulate_swing
 from swingsim.lifecycle import (CLASSES, END_REASONS, LifecycleCapture, LifecycleConfig, analyze_window,
                                 capture_stream, window_recording)
+from swingsim.lc_scenarios import concat, cut, forward_press, steady_turning, top_pause
 from swingsim.scenarios import golfer_swing, jitter
 
 SETUP = SensorSetup(imu=BMI270_CRT, odr_hz=1600, mount=MOUNTS["shaft60"], mount_cal_residual_deg=0.7)
@@ -34,48 +35,6 @@ def _run(rec, club="driver", manual=None):
     acfg = AnalysisConfig.for_mode(CLUBS[club], SETUP.mount, **KW)
     wins = capture_stream(rec, cfg, manual=manual)
     return [(w, analyze_window(window_recording(w, rec), w, acfg, cfg)) for w in wins]
-
-
-def _splice(rec, at, gyro_dps, acc_counts, rng):
-    """Insert a block of samples before index `at` (gyro in deg/s + 0.8 deg/s noise)."""
-    assert not rec.gaps
-    g = np.round(gyro_dps * rec.gyro_lsb_per_dps + rng.normal(0, 0.8 * rec.gyro_lsb_per_dps, gyro_dps.shape))
-    a = np.round(acc_counts + rng.normal(0, 3.0, acc_counts.shape))
-    gyro = np.vstack([rec.gyro[:at], g, rec.gyro[at:]])
-    acc = np.vstack([rec.acc[:at], a, rec.acc[at:]])
-    return type(rec)(**{**rec.__dict__, "gyro": gyro, "acc": acc, "k": rec.k[0] + np.arange(len(gyro), dtype=float)})
-
-
-def _concat(*recs):
-    gyro = np.vstack([r.gyro for r in recs])
-    acc = np.vstack([r.acc for r in recs])
-    return type(recs[0])(**{**recs[0].__dict__, "gyro": gyro, "acc": acc,
-                            "k": recs[0].k[0] + np.arange(len(gyro), dtype=float)})
-
-
-def _fw_index(rec, t_truth):
-    """Sample index of a truth time."""
-    t_fw = (t_truth - rec.t0_truth) * rec.fs_true / rec.fs
-    return int(np.searchsorted(rec.t, t_fw))
-
-
-def _top_pause(tr, rec, seconds, rng):
-    i = _fw_index(rec, tr.events["t_top"])
-    wn = np.linalg.norm(rec.gyro[i - 50:i + 50], axis=1)
-    i = i - 50 + int(np.argmin(wn))                    # the slowest sample at the top
-    n = int(seconds * rec.fs)
-    return _splice(rec, i, np.zeros((n, 3)), np.repeat(rec.acc[i:i + 1], n, axis=0), rng)
-
-
-def _forward_press(tr, rec, rng, peak_dps=60.0, period_s=0.5):
-    """A small turn toward the target and back, straight into the takeaway."""
-    i = _fw_index(rec, tr.events["t_start"])
-    j = i + int(0.15 * rec.fs)
-    u = (rec.gyro[j] / rec.gyro_lsb_per_dps) - rec.gyro[i - 200:i].mean(axis=0) / rec.gyro_lsb_per_dps
-    u /= np.linalg.norm(u)                             # the takeaway's rotation direction
-    tt = np.arange(int(period_s * rec.fs)) / rec.fs
-    w = -peak_dps * np.sin(2 * np.pi * tt / period_s)[:, None] * u
-    return _splice(rec, i, w, np.repeat(rec.acc[i - 1:i], len(tt), axis=0), rng)
 
 
 # ------------------------------------------------------------------ full swings
@@ -132,13 +91,18 @@ def test_practice_swing_has_no_contact_and_says_why():
 
 
 # ------------------------------------------------------------------ pauses, presses, address
-def test_pause_at_the_top_does_not_end_the_window():
-    rng = np.random.default_rng(0)
-    tr, rec = _sim(GOLFERS["male_avg"])
-    rec = _top_pause(tr, rec, 0.8, rng)                # longer than finish_s, shorter than pause_max_s
+@pytest.mark.parametrize("seed,pause_s", [(3, 0.8), (12, 0.8), (12, 0.4), (20, 1.0)])
+def test_pause_at_the_top_stays_one_swing(seed, pause_s):
+    """Longer than finish_s, shorter than pause_max_s: the capture must not end the window, and
+    the analyser must not take the pause for a new address (seed 12 did, before the analysis
+    was anchored at the capture's onset)."""
+    rng = np.random.default_rng(seed)
+    tr, rec = _sim(GOLFERS["male_avg"], seed=seed)
+    rec = top_pause(tr, rec, pause_s, rng)
     (w, r), = _run(rec)
     assert w.reason == "finish" and r["cls"] == "full_swing"
     assert abs(r["metrics"]["downswing_s"]["v"] - tr.metrics["downswing_s"]) < 0.010
+    assert abs(r["metrics"]["backswing_s"]["v"] - tr.metrics["backswing_s"] - pause_s) < 0.015
 
 
 def test_forward_press_then_pause_at_the_top():
@@ -146,8 +110,8 @@ def test_forward_press_then_pause_at_the_top():
     or the pause at the top would end the window there."""
     rng = np.random.default_rng(1)
     tr, rec = _sim(GOLFERS["male_avg"])
-    rec = _top_pause(tr, rec, 0.6, rng)
-    rec = _forward_press(tr, rec, rng)
+    rec = top_pause(tr, rec, 0.6, rng)
+    rec = forward_press(tr, rec, rng)
     out = _run(rec)
     assert len(out) == 1
     w, r = out[0]
@@ -188,10 +152,9 @@ def test_two_quick_swings_are_both_kept():
     _, rec1 = _sim(GOLFERS["male_avg"], seed=5)
     (w1, _), = _run(rec1)
     q = (w1.k0 - int(rec1.k[0])) + w1.finish           # stream index where the finish rest begins
-    cut = q + int(0.30 * rec1.fs)                       # the next takeaway starts 0.3 s into the rest
-    rec1 = type(rec1)(**{**rec1.__dict__, "gyro": rec1.gyro[:cut], "acc": rec1.acc[:cut], "k": rec1.k[:cut]})
+    rec1 = cut(rec1, 0, q + int(0.30 * rec1.fs))        # the next takeaway starts 0.3 s into the rest
     _, rec2 = _sim(GOLFERS["male_avg"].with_(address_s=0.05), seed=7)
-    out = _run(_concat(rec1, rec2))
+    out = _run(concat(rec1, rec2))
     assert [w.reason for w, _ in out] == ["split", "finish"]
     assert [r["cls"] for _, r in out] == ["full_swing", "full_swing"]
 
@@ -200,12 +163,8 @@ def test_timeout_keeps_the_data_and_rearms_after_a_rest():
     rng = np.random.default_rng(2)
     _, rec = _sim(GOLFERS["male_avg"], seed=9)
     fs = rec.fs
-    still = type(rec)(**{**rec.__dict__, "gyro": rec.gyro[:int(2 * fs)], "acc": rec.acc[:int(2 * fs)],
-                         "k": rec.k[:int(2 * fs)]})
-    tt = np.arange(int(10 * fs)) / fs                    # 10 s of steady slow turning, never at rest
-    w = 100.0 * np.sin(2 * np.pi * tt)[:, None] * np.array([0.0, 0.0, 1.0])
-    moving = _splice(still, len(still.gyro), w, np.repeat(still.acc[-1:], len(tt), axis=0), rng)
-    out = _run(_concat(moving, rec))
+    moving = steady_turning(rec, 10.0, rng)              # 10 s of slow turning, never at rest
+    out = _run(concat(moving, rec))
     assert [w.reason for w, _ in out] == ["timeout", "finish"]
     w0, r0 = out[0]
     assert len(w0.k) == pytest.approx((1.5 + 8.0) * fs, abs=2)
@@ -249,8 +208,7 @@ def test_manual_window_records_the_requested_time():
 
 def test_manual_window_without_motion():
     _, rec = _sim(GOLFERS["male_avg"])
-    cut = int(1.4 * rec.fs)                            # the address only
-    rec = type(rec)(**{**rec.__dict__, "gyro": rec.gyro[:cut], "acc": rec.acc[:cut], "k": rec.k[:cut]})
+    rec = cut(rec, 0, int(1.4 * rec.fs))               # the address only
     (w, r), = _run(rec, manual={10: 1.0})
     assert r["cls"] == "no_motion" and r["events"]["onset"]["t"] is None
 

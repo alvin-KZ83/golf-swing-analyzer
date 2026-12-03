@@ -121,7 +121,10 @@ class Analyzer {
   // Analyse one recording window. Returns the number of results written
   // (every motion segment preceded by a still address gives one result;
   // results with ok=false carry the rejection reason).
-  size_t analyze(const Input& in, const Config& cfg, Result* out, size_t max_out);
+  // onset >= 0 (lifecycle windows, StickS3): only the motion that starts at sample `onset`,
+  // from the last still run ending by onset + 0.15 s to the end of the window (a pause at the
+  // top stays part of the swing). At most one result.
+  size_t analyze(const Input& in, const Config& cfg, Result* out, size_t max_out, long onset = -1);
 
  private:
   void reserve(size_t n);

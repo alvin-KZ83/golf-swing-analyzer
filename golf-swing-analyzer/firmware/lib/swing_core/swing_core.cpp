@@ -220,7 +220,7 @@ void Analyzer::reserve(size_t n) {
   fity_.resize(n);
 }
 
-size_t Analyzer::analyze(const Input& in, const Config& cfg, Result* out, size_t max_out) {
+size_t Analyzer::analyze(const Input& in, const Config& cfg, Result* out, size_t max_out, long onset) {
   const size_t n = in.n;
   if (n < 10 || max_out == 0) return 0;
   reserve(n);
@@ -335,6 +335,25 @@ size_t Analyzer::analyze(const Input& in, const Config& cfg, Result* out, size_t
   };
   size_t s0, s1;
   bool have = nextRun(0, s0, s1);
+  if (onset >= 0) {
+    const size_t lim = static_cast<size_t>(onset) + static_cast<size_t>(0.15 * fs);
+    bool found = false;
+    size_t a0 = 0, a1 = 0;
+    while (have && s1 <= lim) {
+      if ((s1 - s0) / fs >= cfg.still_min_s) {
+        found = true;
+        a0 = s0;
+        a1 = s1;
+      }
+      have = nextRun(s1, s0, s1);
+    }
+    if (found && n - a1 >= static_cast<size_t>(0.15 * fs)) {
+      Result& r = out[n_out++];
+      r = Result();
+      segment(in, cfg, a0, a1, n, r);
+    }
+    return n_out;
+  }
   while (have && n_out < max_out) {
     size_t ns0 = n, ns1 = n;
     const bool have_next = nextRun(s1, ns0, ns1);

@@ -45,3 +45,14 @@ def test_bmi270_fifo_and_bench_dump():
     print(r.stdout)
     assert r.returncode == 0, r.stdout
     assert "ALL PASS" in r.stdout
+
+
+def test_lifecycle_cpp_matches_python():
+    """C++ lifecycle detector (firmware/lib/swing_core/lifecycle.*) against the Python reference
+    on every scenario of test_lifecycle.py: window bounds and classes exact, the schema-2 record
+    valid JSON (sim/compare_lifecycle.py, docs/09 step C2)."""
+    pytest.importorskip("ziglang")
+    sim = Path(__file__).resolve().parents[1]
+    r = subprocess.run([sys.executable, str(sim / "compare_lifecycle.py")], cwd=sim, capture_output=True, text=True)
+    print(r.stdout[-3000:])
+    assert r.returncode == 0 and "ALL MATCH" in r.stdout, r.stdout[-3000:] + r.stderr[-2000:]

@@ -1,9 +1,11 @@
-// swing_json — swing record (schema 1, docs/03_interfaces.md §5) as JSON text.
+// swing_json — swing record (schema 1, docs/03_interfaces.md §5) as JSON text, and the
+// lifecycle record (schema 2: "swing" or "reject", StickS3) built from a WindowRecord.
 #pragma once
 
 #include <cstddef>
 #include <cstdint>
 
+#include "lifecycle.h"
 #include "swing_core.h"
 
 namespace swing {
@@ -30,5 +32,13 @@ double recordedFace(const Result& r, char hand);
 // Writes the record into buf (NUL-terminated). Returns the length, or 0 if the
 // buffer is too small. 700 bytes is always enough.
 size_t formatSwingJson(const Result& r, const RecordMeta& m, char* buf, size_t len);
+
+// Schema 2 (StickS3 lifecycle): {"t":"swing",...} for full swings, partial swings and putts,
+// with every schema-1 field kept; {"t":"reject",...} for every other class. Both carry the
+// class, events with confidence or the reason they are missing, metrics with a status,
+// follow-through, total duration, clipping by phase and sample loss. Returns the length, or 0
+// if the buffer is too small (kWindowJsonMax is always enough).
+constexpr size_t kWindowJsonMax = 2048;
+size_t formatWindowJson(const WindowRecord& w, const RecordMeta& m, double fs, char* buf, size_t len);
 
 }  // namespace swing

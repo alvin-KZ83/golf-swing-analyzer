@@ -157,7 +157,14 @@ def _reconstruct_clipped(w: np.ndarray, sat: np.ndarray, t: np.ndarray,
 
 
 # ---------------------------------------------------------------- main
-def analyze(rec: ImuRecording, cfg: AnalysisConfig, keep_traces: bool = False) -> list[SwingResult]:
+def analyze(rec: ImuRecording, cfg: AnalysisConfig, keep_traces: bool = False,
+            onset_index: int | None = None) -> list[SwingResult]:
+    """Every motion after a still address gives one result (ok, or the reason it was rejected).
+
+    onset_index (lifecycle windows, StickS3): analyse only the motion that starts at this sample.
+    Its address is the last still run that ends by onset + 0.15 s, and the motion runs to the
+    end of the recording, so a pause at the top stays part of the swing.
+    """
     fs = rec.fs
     t = rec.t
     w = rec.gyro / rec.gyro_lsb_per_dps * DEG        # rad/s
@@ -192,12 +199,17 @@ def analyze(rec: ImuRecording, cfg: AnalysisConfig, keep_traces: bool = False) -
     still = _rolling_all(quiet, max(3, int(cfg.still_win_s * fs)))
     runs = _runs(still)
 
+    if onset_index is None:
+        segs = [(s0, s1, runs[ri + 1][0] if ri + 1 < len(runs) else len(t))
+                for ri, (s0, s1) in enumerate(runs) if (s1 - s0) / fs >= cfg.still_min_s]
+    else:
+        lim = onset_index + int(0.15 * fs)
+        cand = [(s0, s1) for s0, s1 in runs if s1 <= lim and (s1 - s0) / fs >= cfg.still_min_s]
+        segs = [(cand[-1][0], cand[-1][1], len(t))] if cand else []
+
     results: list[SwingResult] = []
-    for ri, (s0, s1) in enumerate(runs):
-        if (s1 - s0) / fs < cfg.still_min_s:
-            continue
+    for s0, s1, m_end in segs:
         m_start = s1                                    # motion begins after the still run
-        m_end = runs[ri + 1][0] if ri + 1 < len(runs) else len(t)
         if m_end - m_start < int(0.15 * fs):
             continue
         res = _analyze_segment(rec, cfg, t, w, f, g_sat, g_bad, a_sat, s0, s1, m_start, m_end,

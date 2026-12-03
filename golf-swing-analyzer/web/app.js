@@ -27,6 +27,7 @@ const state = {
   setCount: 0, detailsShown: false, pending: null,  // feedback-mode state (Now view)
   raw: null, demoTimer: null,
   rejects: [], lastReject: null, recUntil: 0,  // StickS3 lifecycle (docs/09 §5)
+  traceWait: new Map(), demoTraces: null,     // 3D view (docs/09 step F)
 };
 
 // ------------------------------------------------------------------ storage
@@ -126,6 +127,7 @@ function ingest(rec, source, opts = {}) {
   const key = `${source}:${rec.id}`;
   if (state.byKey.has(key)) return null;
   const item = { ...rec, key, source, session: opts.session || rec.session || state.session, received: Date.now() };
+  if (state.traceWait.has(key)) { item.trace = state.traceWait.get(key); state.traceWait.delete(key); }
   judgeItem(item);
   state.all.push(item);
   state.byKey.set(key, item);
@@ -272,6 +274,7 @@ function handleMessage(m) {
       break;
     case 'swing': ingest(m, state.source || 'sensor', { live: true }); break;
     case 'reject': onReject(m); break;
+    case 'trace': onTrace(m); break;
     case 'feel': onSensorFeel(m); break;
     case 'raw_begin': state.raw = m; break;
     case 'raw_end': break;
@@ -293,6 +296,17 @@ function onReject(m) {
   if (manual) state.recUntil = 0;
   const shown = sessionAll(state.session).length > 0;
   if (manual || (!state.pending && (!shown || !['handling', 'no_motion'].includes(m.cls)))) state.lastReject = r;
+  if (state.viewSession === state.session) render();
+}
+// The club trace for the 3D view (docs/09 step F): sent right after its swing, same id.
+// Kept with the swing (in IndexedDB); the sensor does not store it, so synced history has none.
+function onTrace(m) {
+  const key = `${state.source || 'sensor'}:${m.id}`;
+  const tr = { t0: m.t0, dt: m.dt, n: m.n, q: m.q };
+  const item = state.byKey.get(key);
+  if (!item) { state.traceWait.set(key, tr); return; }
+  item.trace = tr;
+  dbPut(item);
   if (state.viewSession === state.session) render();
 }
 function startRecording(secs) {
@@ -337,6 +351,10 @@ async function startDemo() {
   let hist;
   try { hist = await (await fetch('demo_history.json')).json(); }
   catch (e) { log('demo data not found'); return; }
+  if (!state.demoTraces) {
+    try { state.demoTraces = await (await fetch('demo_traces.json')).json(); }
+    catch (e) { log('demo 3D traces not found'); }
+  }
   clearDemo();
   state.demo = true;
   state.source = 'demo';
@@ -348,7 +366,10 @@ async function startDemo() {
   let i = 0;
   const next = () => {
     if (i >= queue.length) { log('demo finished'); return; }
-    ingest(queue[i++], 'demo', { session: live.id, live: true });
+    const r = { ...queue[i++] };
+    const pool = state.demoTraces && state.demoTraces[r.club === 'putter' ? 'putt' : 'full'];
+    if (pool && pool.length) r.trace = pool[r.id % pool.length];  // simulated, like the demo swing
+    ingest(r, 'demo', { session: live.id, live: true });
     state.demoTimer = setTimeout(next, state.fbMode === 'self' ? 2500 : 900);
   };
   next();
@@ -567,6 +588,7 @@ function renderNow() {
   $('setSummary').hidden = true;
   $('btnDetails').hidden = true;
   let showBody = !!last;
+  let partialShown = false;
 
   const rj = state.lastReject;
   if (Date.now() < state.recUntil) {
@@ -576,6 +598,7 @@ function renderNow() {
     setBanner('warning', `No swing: ${REJECT[rj.cls] || rj.cls}`, rj.cls_reason || '');
     showBody = false;
   } else if (latest && !counted(latest) && !pending) {
+    partialShown = true;
     setBanner('neutral', mode === 'learning' ? 'Partial swing' : `Partial swing · tempo ${latest.tempo.ratio.toFixed(1)} : 1`,
       'Not counted in zones or statistics');
     showBody = false;
@@ -641,6 +664,7 @@ function renderNow() {
     const [k, t] = CONF[last.quality.conf] || CONF.medium;
     $('fConf').innerHTML = ICON[k] + t;
   }
+  render3d(partialShown ? latest : showBody ? last : null);
   // set strip: hidden while the learning set is running (no per-swing results)
   const hideStrip = !last || pending ||
     (mode === 'learning' && (state.setCount === 0 || ((state.setCount - 1) % 5) + 1 < 5) && !state.detailsShown);
@@ -652,6 +676,32 @@ function renderNow() {
     for (let i = same.length - 1; i >= 0 && same[i].v.inZone; i--) streak++;
     $('setStrip').innerHTML = `${dots(same, 10)}<span><b>${hit} of last ${last10.length}</b> in the zone${streak >= 2 ? ` · streak ${streak}` : ''}</span>`;
   }
+}
+// "Swing in 3D" card under the result (docs/09 step F): only while that swing's result is shown.
+let view3d = null;
+function render3d(item) {
+  $('swing3dCard').hidden = !item;
+  if (!item) return;
+  if (!view3d) view3d = GSSwing3D.create($('swing3d'), {
+    note: 'Orientation only: your hands are drawn still, so this shows the swing plane, how far the club turned '
+      + 'and where the face pointed, not the real path of the clubhead.',
+  });
+  if (!item.trace) {
+    view3d.empty('No 3D data for this swing. The sensor sends it with each new swing (firmware from '
+      + '2026-12-03); swings from its history do not have it.');
+    return;
+  }
+  view3d.show({ trace: item.trace, ev: traceEvents(item), hth: (CLUBS[item.club] || CLUBS.driver).hth, key: item.key });
+}
+// Events on the trace's time base: the schema-2 record's (window time), or the demo trace's own.
+function traceEvents(item) {
+  const d = item.trace.ev;
+  if (d) return { top: d.top, end: d.impact, endKind: item.impact === false ? 'passing address' : 'impact' };
+  const ev = item.ev || {};
+  const t = (k) => (ev[k] && ev[k].t != null ? ev[k].t : null);
+  const end = t('contact') != null ? t('contact') : t('passage');
+  return { top: t('top') != null ? t('top') : item.trace.t0, end,
+    endKind: t('contact') != null ? 'impact' : end != null ? 'passing address' : null };
 }
 function tile(label, value, note) {
   return `<div class="tile"><div class="label">${label}</div><div class="value">${value}</div><div class="note">${note}</div></div>`;
@@ -907,7 +957,7 @@ async function init() {
 
 // hooks for web/dev/tests.html (UX-1, UX-10)
 window.GS_TEST = {
-  state, loadHistory, ingest, render, showTab, recomputeZones, handleMessage,
+  state, loadHistory, ingest, render, showTab, recomputeZones, handleMessage, view3d: () => view3d,
   newSession, setFbMode: (m) => { state.fbMode = m; state.setCount = 0; state.pending = null; },
 };
 init();

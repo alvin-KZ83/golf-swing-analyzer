@@ -258,6 +258,55 @@
         `“${b1}” · “${b2}” · after handling “${b3}” · “${b4}” · ${times}`);
     }
 
+    // ---------------- 3D view (docs/09 step F): trace message -> "Swing in 3D" card under the result
+    {
+      const traces = await (await fetch('../demo_traces.json')).json();
+      const tr = traces.full[0];
+      const base = queue[queue.length - 1];
+      const prevSource = T.state.source;
+      T.state.source = 'test';
+      const ev = { onset: { t: tr.ev.onset, c: 'high' }, top: { t: tr.ev.top, c: 'high' },
+        passage: { t: tr.ev.impact, c: 'high' }, contact: { t: tr.ev.impact, c: 'medium' }, finish: { t: tr.ev.finish, c: 'high' } };
+      const sw = { ...base, id: base.id + 950, ts: base.ts + 90, schema: 2, cls: 'full_swing', end: 'finish', ev };
+      delete sw.trace;
+      T.ingest(sw, 'test', { session: live.id, live: true });
+      const card = d.getElementById('swing3dCard');
+      const noteBefore = d.querySelector('#swing3d .s3-note').textContent;
+      const emptyBefore = d.getElementById('swing3d').classList.contains('s3-empty');
+      T.handleMessage({ t: 'trace', id: sw.id, t0: tr.t0, dt: tr.dt, n: tr.n, q: tr.q });
+      const item = T.state.all.find((x) => x.key === 'test:' + sw.id);
+      const V = T.view3d(), st = V.state;
+      const cv = d.querySelector('#swing3d .s3-canvas');
+      const px = cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data;
+      let ink = 0;
+      for (let i = 3; i < px.length; i += 4) if (px[i] > 0) ink++;
+      // decoded geometry: unit quaternions, head back near the ball at impact
+      const dec = w.GSSwing3D.decode(tr);
+      let maxErr = 0;
+      for (let j = 0; j < dec.n; j++) maxErr = Math.max(maxErr, Math.abs(Math.hypot(...dec.q.slice(4 * j, 4 * j + 4)) - 1));
+      const g = st.g, ji = st.ev.end;
+      const dBall = Math.hypot(g.head[3 * ji] - g.ball[0], g.head[3 * ji + 1] - g.ball[1], g.head[3 * ji + 2] - g.ball[2]);
+      const time0 = d.querySelector('#swing3d .s3-time').textContent;
+      d.querySelector('#swing3d [data-view="dtl"]').click();
+      const pressed = [...d.querySelectorAll('#swing3d [data-view]')].map((b) => b.getAttribute('aria-pressed')).join();
+      const ok1 = !card.hidden && emptyBefore && /No 3D data/.test(noteBefore) && item.trace && item.trace.n === tr.n
+        && g.n === tr.n && Number(d.querySelector('#swing3d .s3-slider').max) === tr.n - 1 && time0 === 'impact'
+        && ink > 2000 && maxErr < 1e-3 && dBall < 0.1 && st.ev.top < st.ev.end && pressed === 'false,true,false';
+      rep('3D-1', 'A swing\'s trace fills the 3D card under the result (impact moment, views, decoded geometry)', ok1,
+        `${g.n} points, ${ink} drawn pixels, |q|-1 ≤ ${maxErr.toExponential(1)}, head ${(dBall * 100).toFixed(1)} cm from the ball at impact, views ${pressed}`);
+      // a trace that arrives before its swing is kept for it; a reject hides the card; self-check hides it
+      T.handleMessage({ t: 'trace', id: sw.id + 1, t0: tr.t0, dt: tr.dt, n: tr.n, q: tr.q });
+      T.ingest({ ...sw, id: sw.id + 1, ts: sw.ts + 30 }, 'test', { session: live.id, live: true });
+      const early = T.state.all.find((x) => x.key === 'test:' + (sw.id + 1));
+      T.handleMessage({ t: 'reject', schema: 2, id: 9, cls: 'aborted', cls_reason: 'never returned through address', end: 'stopped' });
+      const hiddenOnReject = card.hidden;
+      T.ingest({ ...sw, id: sw.id + 2, ts: sw.ts + 60 }, 'test', { session: live.id, live: true });
+      const noTrace = !card.hidden && d.getElementById('swing3d').classList.contains('s3-empty');
+      T.state.source = prevSource;
+      rep('3D-2', 'Trace before its swing is kept; a reject hides the card; a swing without a trace says so', !!(early && early.trace)
+        && hiddenOnReject && noTrace, `early trace ${early && early.trace ? 'kept' : 'lost'}, reject hides ${hiddenOnReject}, no-trace note ${noTrace}`);
+    }
+
     // UX-10: Progress with ~2000 swings
     const big = [];
     for (let k = 0; k < 6; k++) hist.swings.forEach((r) => big.push({ ...r, id: r.id + 1000 * (k + 1), session: r.session + '-' + k, ts: r.ts + k * 86400 * 60 }));

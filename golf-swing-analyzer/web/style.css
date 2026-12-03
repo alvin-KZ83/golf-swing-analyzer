@@ -187,3 +187,15 @@ pre#log { max-height: 220px; overflow: auto; font-size: 0.78rem; color: var(--in
 @media (max-width: 420px) {
   .hero-value { font-size: 60px; }
 }
+
+/* 3D swing view (docs/09 step F) */
+#swing3d .s3-tools { justify-content: space-between; }
+#swing3d .s3-canvas { display: block; width: 100%; margin: 8px 0 4px; border-radius: 10px; background: var(--page);
+  touch-action: pan-y; cursor: grab; }
+#swing3d .s3-scrub input { flex: 1; min-width: 120px; }
+#swing3d .s3-time { font-size: 0.8rem; min-height: 1.2em; }
+#swing3d .s3-legend { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 4px; font-size: 0.8rem; color: var(--ink-2); }
+#swing3d .s3-key i { display: inline-block; width: 14px; height: 4px; margin-right: 6px; border-radius: 2px; vertical-align: middle; }
+#swing3d .s3-key i.dash { height: 0; border-top: 2px dashed var(--ink-2); border-radius: 0; }
+#swing3d .s3-note { margin-top: 6px; }
+#swing3d.s3-empty .s3-tools, #swing3d.s3-empty .s3-canvas, #swing3d.s3-empty .s3-scrub { display: none; }

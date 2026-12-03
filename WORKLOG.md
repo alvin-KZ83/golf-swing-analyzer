@@ -4,6 +4,14 @@ Updated: 2026-12-03, cloud session. **The StickS3 has arrived.** Current task: p
 install Parts 1 and 2 (done: `docs/08_bringup.md`, `sim/bench_capture.py`, merged firmware image
 sent in chat) and answer the Koei clamp question (below). Next: the user's first hardware results.
 
+## First hardware feedback (2026-12-03)
+* The user flashed and is testing. Reports: "no data is showing" after Ready, and the BLE
+  connection often fails. Asked for: where no data shows (stick screen or phone), the serial log
+  lines (`analysis … ms` / `motion rejected: …`), the app's Setup-log error on a failed connect.
+* Explained the capture window (1.5 s before takeaway → 0.4 s still after the finish, motion
+  ≤ 6 s, peak ≥ 25 dps) and the analyser's rejection rules. Offered: app connect retry +
+  auto-reconnect; StickS3 default mount (+X toward the grip) once HW-1 confirms M5's axes.
+
 ## Bring-up (2026-12-03)
 - [x] Firmware rebuilt at `6b278f8` (no source change since P0): merged image for Espressif's web
   flasher (offset 0x0, sha256 99d67db9…), in `firmware/dist/` (git-ignored), sent to the user.
@@ -41,7 +49,9 @@ feasibility matrix, P0 capture tooling. Results are in `golf-swing-analyzer/docs
 - Waiting on the user: print the fit test, then the cradle; answer C-5 (nominal mount).
 - Finding for the user: M5Stack's diagram puts IMU **X** along the stick's long axis (+X toward
   the USB end); the firmware's nominal mount assumes **Y** = shaft. Calibrate the mount (SR-9)
-  before trusting face / speed; fixing `nominalMount` for the StickS3 is an open question.
+  before trusting **any** metric: simulation (2026-12-03) shows tempo p95 ±2.6 on the default
+  mount vs ±0.02 calibrated (earlier docs wrongly said tempo was unaffected; corrected). Fixing
+  `nominalMount` for the StickS3 is an open question: proposed after the HW-1 bench check.
 
 ## StickC Plus2 question (2026-12-02, answered in chat, not built)
 The user asked whether the current version works on an M5StickC Plus2. Not drop-in. From M5Stack's

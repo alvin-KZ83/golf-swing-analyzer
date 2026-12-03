@@ -131,8 +131,12 @@ The firmware's nominal mount assumes **Y** along the shaft (`swing::nominalMount
 
   This matters more than usual here. Until a club is calibrated, the firmware uses its nominal
   mount, which assumes the IMU's **Y** axis lies along the shaft. M5Stack's diagram puts **X**
-  there, so the nominal mount is 90° off on the StickS3. Face angle, speed and backswing angle
-  need the calibration. The fix is an open question (§7).
+  there, so the nominal mount is 90° off on the StickS3. **Every metric needs the calibration,
+  tempo included.** In simulation (2026-12-03: 20 swings each, beginner and average male, 7-iron
+  and driver), the default mount on the StickS3's axes gives tempo errors up to ±2.6 (p95) and
+  face errors of 3–10°, and rejects a few swings. Calibrated, the same swings give ±0.02 and
+  1.2–2.0°. (Correction: v0.1 of this doc said tempo was unaffected.) The fix is an open question
+  (§7, C-5).
 * **This cradle's mount, for reference:**
 
   | Club axis | In sensor axes (γ = 60°) |

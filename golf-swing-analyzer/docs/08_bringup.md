@@ -142,8 +142,9 @@ Follow [07 §5–6](07_sticks3_cradle.md). In short:
 4. Setup shows "Calibrated for this club".
 
 Skipping this is not an option on the StickS3. The firmware's default mount assumes the IMU's Y
-axis lies along the shaft; on the StickS3 it is X ([07 §4](07_sticks3_cradle.md), C-5). Face
-angle, speed and backswing angle are wrong until the club is calibrated. Tempo is not affected.
+axis lies along the shaft; on the StickS3 it is X ([07 §4](07_sticks3_cradle.md), C-5). **Every
+number is wrong until the club is calibrated, tempo included.** In simulation the default mount
+gives tempo errors up to ±2.6, and it rejects some swings.
 
 ## 7. First swings
 

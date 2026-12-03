@@ -106,7 +106,7 @@ The `status` message also carries `i2c_err`, `junk`, `fifo_hwm`, `poll_max_ms`, 
 | 1 | The BMI270 config blob loaded and our register writes read back: the boot log line "BMI270 readback ok … (INTERNAL_STATUS 1)", or `regs`. Check the INTERNAL_STATUS code against the datasheet | M5Unified 0.3.0 uploads the blob but only waits for INTERNAL_STATUS ≠ 0 (docs/06 §2.1) |
 | 2 | FIFO burst reads of up to 2 KB over `M5.In_I2C.readRegister`, and the partial-frame carry-over | HW-3; if reads are limited, read in chunks |
 | 3 | `odr_meas` in the status message ≈ 1600 ± 27 Hz; `bench 1600 30` with BLE connected: loss < 1 %, `i2c_err` and `junk` 0 (`raw_report.py bench`) | SR-4 calibration working; Gate A |
-| 4 | Sensor axes vs the case (HW-1); mount calibration removes the need to know them | Nominal mount assumes Y = shaft, but M5Stack's diagram puts X along the stick (docs/07 §4): calibrate each club (SR-9) before trusting face, speed and backswing angle |
+| 4 | Sensor axes vs the case (HW-1); mount calibration removes the need to know them | Nominal mount assumes Y = shaft, but M5Stack's diagram puts X along the stick (docs/07 §4): calibrate each club (SR-9) before trusting any metric, tempo included (simulation: tempo p95 ±2.6 uncalibrated, ±0.02 calibrated) |
 | 5 | Analysis time per swing in the serial log (SR-6, ≤ 200 ms) | Float FPU on the ESP32-S3 |
 | 6 | Speed lever against a launch monitor (FR-11, the app has a panel) and the impact thresholds (HW-7) | Simulator values [A] |
 

@@ -174,6 +174,13 @@
         && JSON.parse(out.json).raw.samples_lost === 5;
       rep('IR-3', 'Raw export: times from k0 + gaps, raw counts, clip flags', ok,
         `seq ${seq.join(' ')}; flags ${rows.slice(1).map((r) => r[11]).join(' ')}`);
+      // a rejected motion (docs/09 §5 A): exported under its reject number, with its class
+      const rj = window.GSRawExport.build({ ...meta, id: 0, kind: 'reject', rid: 3, cls: 'handling', end: 'stopped' }, bytes,
+        { session: 's', swing: { t: 'reject', id: 3, cls: 'handling', club: 'driver', hand: 'R' } });
+      const rjRows = rj.csv.trim().split('\n').map((l) => l.split(',')), rjMd = JSON.parse(rj.json);
+      rep('IR-3', 'Raw export of a rejected motion: reject number, class, its record', rjRows[1][1] === 'reject_3'
+        && rjMd.swing_id === 'reject_3' && rjMd.record_kind === 'reject' && rjMd.class === 'handling' && rjMd.club_id === 'driver',
+        `swing_id ${rjMd.swing_id}, kind ${rjMd.record_kind}, class ${rjMd.class}`);
     }
 
     // ---------------- app in an iframe: UX-9, UX-1, UX-10
@@ -226,6 +233,30 @@
     rep('UX-1', 'Hero tempo ≥ 56 px at phone width', heroPx >= 56, `${heroPx} px`);
     rep('UX-1', 'Verdict = icon + words + status colour', hasIcon && words.length > 3 && /good|warning/.test(banner.className),
       `“${words}” class=${banner.className}`);
+
+    // ---------------- schema 2 (StickS3 lifecycle, docs/09 §5): partial swings and rejects
+    {
+      const base = queue[queue.length - 1];
+      const banner2 = () => d.getElementById('banner');
+      const strip0 = d.getElementById('setStrip').textContent;
+      const part = { ...base, id: base.id + 900, ts: base.ts + 30, schema: 2, cls: 'partial_swing', end: 'finish' };
+      delete part.zone;
+      T.ingest(part, 'test', { session: live.id, live: true });
+      const b1 = banner2().textContent, strip1 = d.getElementById('setStrip').textContent;
+      T.handleMessage({ t: 'reject', schema: 2, id: 1, cls: 'aborted', cls_reason: 'never returned through address', end: 'stopped' });
+      const b2 = banner2().textContent, c2 = banner2().className;
+      T.handleMessage({ t: 'reject', schema: 2, id: 2, cls: 'handling', cls_reason: 'peak 80 deg/s', end: 'stopped' });
+      const b3 = banner2().textContent;
+      const full = { ...base, id: base.id + 901, ts: base.ts + 60, schema: 2, cls: 'full_swing', end: 'finish',
+        m: { follow_s: { v: 0.95, st: 'derived', end: 'contact' }, total_s: { v: 2.4, st: 'measured' } } };
+      T.ingest(full, 'test', { session: live.id, live: true });
+      const b4 = banner2().textContent, c4 = banner2().className, times = d.getElementById('heroTimes').textContent;
+      const ok = /Partial swing/.test(b1) && strip1 === strip0 && /No swing: Aborted swing/.test(b2) && /never returned/.test(b2)
+        && /warning/.test(c2) && b3 === b2 && !/No swing|Partial/.test(b4) && /good|warning/.test(c4) && /follow 0\.95 s/.test(times)
+        && T.state.all.find((x) => x.id === part.id).v.partial === true;
+      rep('D-schema2', 'Partial swing shown, not counted; reject shown with its reason; handling keeps it; next swing clears it', ok,
+        `“${b1}” · “${b2}” · after handling “${b3}” · “${b4}” · ${times}`);
+    }
 
     // UX-10: Progress with ~2000 swings
     const big = [];

@@ -1,6 +1,8 @@
 'use strict';
 // GolfSense web app, Part 2 presentation design (docs/04_presentation_design.md).
-// Protocol v1 (docs/03_interfaces.md). Zone logic: feedback.js (twin of the firmware).
+// Protocol v1 (docs/03_interfaces.md), plus the StickS3 lifecycle messages: schema-2 swing
+// records, {"t":"reject"}, manual recording (docs/09 §5). Zone logic: feedback.js (twin of
+// the firmware).
 
 const SVC = 'b1f50001-8d5e-4c2a-9f6b-3a7c2e9d4f10';
 const TXC = 'b1f50002-8d5e-4c2a-9f6b-3a7c2e9d4f10';
@@ -24,6 +26,7 @@ const state = {
   fbMode: 'every', zoneMode: 'auto',
   setCount: 0, detailsShown: false, pending: null,  // feedback-mode state (Now view)
   raw: null, demoTimer: null,
+  rejects: [], lastReject: null, recUntil: 0,  // StickS3 lifecycle (docs/09 §5)
 };
 
 // ------------------------------------------------------------------ storage
@@ -81,6 +84,10 @@ const tOf = (s) => (s.ts ? s.ts * 1000 : s.received);
 const chrono = (a, b) => tOf(a) - tOf(b) || a.id - b.id;
 
 // Zones per club, as on the sensor: putts on any club share the putter's zones.
+// Schema 2 (StickS3): partial swings are recorded but kept out of zones and statistics.
+function counted(rec) { return rec.cls !== 'partial_swing'; }
+const REJECT = { aborted: 'Aborted swing', handling: 'Not a swing', timeout: 'Timed out', uncertain: 'Unclear motion',
+  no_motion: 'No motion' };
 function zoneKey(rec) { return FB.kindOf(rec) === 'putt' ? 'putter' : rec.club; }
 function zoneFor(key) {
   if (!state.zones[key]) state.zones[key] = FB.initState(key === 'putter' ? 'putt' : 'full');
@@ -91,6 +98,11 @@ function zoneFor(key) {
 // device always show the same result (UX-11); its widths are used for display.
 function judgeItem(item) {
   const z = zoneFor(zoneKey(item));
+  if (!counted(item)) {  // partial swing: no verdict, the zones do not learn from it
+    item.v = { inZone: false, tempoIn: false, faceIn: false, cue: null, text: 'Partial swing', short: 'Partial swing',
+      partial: true, tw: z.tempoW, fw: z.faceW, kind: z.kind };
+    return;
+  }
   if (item.zone) {
     z.tempoW = item.zone.tw;
     z.faceW = item.zone.fw;
@@ -125,6 +137,13 @@ function ingest(rec, source, opts = {}) {
 // Feedback modes (section 4.3): decide what the Now view reveals for a new swing.
 function onNewSwing(item) {
   if (item.club && CLUBS[item.club] && item.club !== state.club) setClub(item.club, false);
+  state.lastReject = null;
+  if (item.end === 'manual') state.recUntil = 0;
+  if (!counted(item)) {  // partial swing: shown, not counted (the sensor drops its question too)
+    state.pending = null;
+    if (state.viewSession === state.session) render();
+    return;
+  }
   state.detailsShown = false;
   if (state.fbMode === 'learning') state.setCount++;
   state.pending = state.fbMode === 'self' ? item : null;
@@ -156,7 +175,9 @@ function sendModes() {
   if (state.connected) send({ c: 'set', fb: state.fbMode, zone: state.zoneMode });
 }
 
-function sessionSwings(sid) { return state.all.filter((s) => s.session === sid).sort(chrono); }
+// counted swings (zones, statistics, charts); sessionAll: every recorded swing (table, CSV)
+function sessionSwings(sid) { return state.all.filter((s) => s.session === sid && counted(s)).sort(chrono); }
+function sessionAll(sid) { return state.all.filter((s) => s.session === sid).sort(chrono); }
 function sessions() {
   const m = new Map();
   for (const s of state.all) {
@@ -250,6 +271,7 @@ function handleMessage(m) {
       renderSpeedCal();
       break;
     case 'swing': ingest(m, state.source || 'sensor', { live: true }); break;
+    case 'reject': onReject(m); break;
     case 'feel': onSensorFeel(m); break;
     case 'raw_begin': state.raw = m; break;
     case 'raw_end': break;
@@ -260,17 +282,39 @@ function handleMessage(m) {
     default: log('unknown message ' + m.t);
   }
 }
+// A motion that was not a swing (docs/09 §5 A): kept in memory for this visit, never stored.
+// Shown like the sensor shows it: handling the club does not hide the last swing.
+function onReject(m) {
+  const r = { ...m, source: state.source || 'sensor', received: Date.now(), session: state.session };
+  state.rejects.push(r);
+  if (state.rejects.length > 50) state.rejects.shift();
+  log(`no swing: ${REJECT[m.cls] || m.cls}${m.cls_reason ? ` (${m.cls_reason})` : ''}`);
+  const manual = m.end === 'manual';
+  if (manual) state.recUntil = 0;
+  const shown = sessionAll(state.session).length > 0;
+  if (manual || (!state.pending && (!shown || !['handling', 'no_motion'].includes(m.cls)))) state.lastReject = r;
+  if (state.viewSession === state.session) render();
+}
+function startRecording(secs) {
+  send({ c: 'rec', s: secs });
+  state.recUntil = Date.now() + secs * 1000 + 1500;
+  setTimeout(render, secs * 1000 + 1600);
+  render();
+}
 function handleBinary(bytes) {
   // raw swing window (docs/03 §3.1): the brief's CSV (raw counts, device time, clip flags)
   // plus a metadata JSON, built by raw_export.js
   const meta = state.raw;
   if (!meta) return;
-  const swing = state.all.find((s) => s.source === state.source && s.id === meta.id) || null;
+  const reject = meta.kind === 'reject';
+  const swing = reject ? state.rejects.find((r) => r.source === state.source && r.id === meta.rid) || null
+    : state.all.find((s) => s.source === state.source && s.id === meta.id) || null;
   const out = GSRawExport.build(meta, bytes, { session: swing ? swing.session : state.session, swing,
     hello: state.hello || null, received: new Date() });
-  download(`golfsense_raw_${meta.id}.csv`, out.csv);
-  download(`golfsense_raw_${meta.id}.json`, out.json, 'application/json');
-  if (!(Array.isArray(meta.gaps) && !(meta.gaps_more > 0))) log(`raw ${meta.id}: no complete gap list from the sensor`);
+  const name = reject ? `reject_${meta.rid}` : meta.id;
+  download(`golfsense_raw_${name}.csv`, out.csv);
+  download(`golfsense_raw_${name}.json`, out.json, 'application/json');
+  if (!(Array.isArray(meta.gaps) && !(meta.gaps_more > 0))) log(`raw ${name}: no complete gap list from the sensor`);
   state.raw = null;
 }
 
@@ -338,7 +382,7 @@ function setConn(text, on, demo) {
 }
 function updateButtons() {
   const c = state.connected;
-  ['btnSync', 'btnRaw', 'btnCal1', 'btnCal2'].forEach((id) => { $(id).disabled = !c; });
+  ['btnSync', 'btnRaw', 'btnRawLast', 'btnRec', 'btnCal1', 'btnCal2'].forEach((id) => { $(id).disabled = !c; });
   $('btnConnect').textContent = c ? 'Disconnect' : 'Connect sensor';
   renderSpeedCal();
 }
@@ -514,6 +558,8 @@ function setBanner(kind, text, sub) {
 function renderNow() {
   const view = sessionSwings(state.session);
   const last = view[view.length - 1];
+  const all = sessionAll(state.session);
+  const latest = all[all.length - 1];  // may be a partial swing (not counted)
   const same = last ? view.filter((s) => s.club === last.club) : [];
   const mode = state.fbMode;
   const pending = state.pending && state.pending === last;
@@ -522,8 +568,19 @@ function renderNow() {
   $('btnDetails').hidden = true;
   let showBody = !!last;
 
-  if (!last) {
-    setBanner('neutral', state.connected ? 'Ready: address the ball and hold still' : 'Connect the sensor, or press Demo');
+  const rj = state.lastReject;
+  if (Date.now() < state.recUntil) {
+    setBanner('neutral', 'Recording: swing or move now', 'The sensor keeps 1.5 s before the button too');
+    showBody = false;
+  } else if (rj && !pending) {
+    setBanner('warning', `No swing: ${REJECT[rj.cls] || rj.cls}`, rj.cls_reason || '');
+    showBody = false;
+  } else if (latest && !counted(latest) && !pending) {
+    setBanner('neutral', mode === 'learning' ? 'Partial swing' : `Partial swing · tempo ${latest.tempo.ratio.toFixed(1)} : 1`,
+      'Not counted in zones or statistics');
+    showBody = false;
+  } else if (!last) {
+    setBanner('neutral', state.connected ? 'Ready: address the ball and swing' : 'Connect the sensor, or press Demo');
   } else if (pending) {
     setBanner('neutral', 'How did that feel?', 'Answer first, then see the result');
     showBody = false;
@@ -560,7 +617,9 @@ function renderNow() {
     const T = putt ? 2 : 3;
     const prev = same.slice(-11, -1);
     $('heroRatio').textContent = last.tempo.ratio.toFixed(1);
-    $('heroTimes').textContent = `back ${last.tempo.back_s.toFixed(2)} s · down ${last.tempo.down_s.toFixed(2)} s`;
+    const follow = last.m && last.m.follow_s ? last.m.follow_s.v : undefined;  // schema 2
+    $('heroTimes').textContent = `back ${last.tempo.back_s.toFixed(2)} s · down ${last.tempo.down_s.toFixed(2)} s`
+      + (follow === undefined ? '' : ` · follow ${follow === null ? 'unavailable' : follow.toFixed(2) + ' s'}`);
     $('heroTarget').textContent = `target ${T} : 1`;
     const tw = last.v.tw, fw = last.v.fw;
     const tSpan = putt ? 0.45 : 0.7;
@@ -653,11 +712,11 @@ function renderSession() {
   lineChart($('chFace'), pts((s) => s.face.angle_deg, 1, '°'),
     { zero: true, dec: 1, axisTitle: axis, empty: 'No swings with this club in this session', aria: 'Face angle per swing' });
 
-  $('tbl').querySelector('tbody').innerHTML = view.slice().reverse().map((s, i) => {
+  $('tbl').querySelector('tbody').innerHTML = sessionAll(state.viewSession).slice().reverse().map((s, i) => {
     const [k, ct] = CONF[s.quality.conf] || CONF.medium;
     return `<tr class="${i === 0 ? 'latest' : ''}"><td>${s.id}</td><td>${timeText(s)}</td>` +
       `<td>${CLUBS[s.club] ? CLUBS[s.club].label : esc(s.club)}</td>` +
-      `<td><span class="status">${s.v.inZone ? ICON.good + 'in' : ICON.warning + 'out'}</span></td>` +
+      `<td><span class="status">${s.v.partial ? ICON.neutral + 'partial' : s.v.inZone ? ICON.good + 'in' : ICON.warning + 'out'}</span></td>` +
       `<td>${s.tempo.ratio.toFixed(2)}</td><td>${s.tempo.back_s.toFixed(2)}</td><td>${s.tempo.down_s.toFixed(2)}</td>` +
       `<td>${s.club === 'putter' || !s.impact ? '–' : s.speed.head_mph.toFixed(1)}</td><td>${s.face.angle_deg.toFixed(1)}</td>` +
       `<td>${s.feel ? (s.feelMatch ? 'matched' : 'differed') : ''}</td><td><span class="status" title="${ct}">${ICON[k]}${s.quality.conf}</span></td></tr>`;
@@ -760,10 +819,12 @@ function computeLever() {
 }
 
 function exportCsv(list, name) {
-  const head = 'id,session,time,club,mode,in_zone,cue,tempo_zone,face_zone,tempo_ratio,backswing_s,downswing_s,backswing_deg,head_mph,face_deg,closure_dps,impact,confidence,feel';
-  const lines = list.map((s) => [s.id, s.session, new Date(tOf(s)).toISOString(), s.club, s.mode, s.v.inZone, s.v.cue,
+  const head = 'id,session,time,club,mode,in_zone,cue,tempo_zone,face_zone,tempo_ratio,backswing_s,downswing_s,backswing_deg,head_mph,face_deg,closure_dps,impact,confidence,feel,class,follow_s,total_s';
+  const mv = (s, k) => (s.m && s.m[k] && s.m[k].v !== null && s.m[k].v !== undefined ? s.m[k].v : '');  // schema 2
+  const lines = list.map((s) => [s.id, s.session, new Date(tOf(s)).toISOString(), s.club, s.mode, s.v.inZone, s.v.cue || '',
     s.v.tw.toFixed(3), s.v.fw.toFixed(2), s.tempo.ratio, s.tempo.back_s, s.tempo.down_s, s.backswing_deg, s.speed.head_mph,
-    s.face.angle_deg, s.face.closure_dps, s.impact, s.quality.conf, s.feel || ''].join(','));
+    s.face.angle_deg, s.face.closure_dps, s.impact, s.quality.conf, s.feel || '', s.cls || '', mv(s, 'follow_s'),
+    mv(s, 'total_s')].join(','));
   download(name, [head, ...lines].join('\n'));
 }
 
@@ -793,7 +854,7 @@ async function init() {
   document.querySelectorAll('.seg button').forEach((b) => b.addEventListener('click', () => setMode(b.dataset.mode, true)));
   $('selSession').addEventListener('change', (e) => { state.viewSession = e.target.value; renderSession(); });
   $('btnNewSession').addEventListener('click', () => { newSession(); render(); });
-  $('btnCsv').addEventListener('click', () => exportCsv(sessionSwings(state.viewSession), `golfsense_${state.viewSession}.csv`));
+  $('btnCsv').addEventListener('click', () => exportCsv(sessionAll(state.viewSession), `golfsense_${state.viewSession}.csv`));
   $('btnCsvAll').addEventListener('click', () => exportCsv(state.all.slice().sort(chrono), 'golfsense_all.csv'));
   $('btnClear').addEventListener('click', () => {
     if (!confirm('Delete every swing stored on this phone? This cannot be undone.')) return;
@@ -827,6 +888,8 @@ async function init() {
     const mine = state.all.filter((s) => s.source === state.source);
     if (mine.length) send({ c: 'raw', id: mine[mine.length - 1].id });
   });
+  $('btnRawLast').addEventListener('click', () => send({ c: 'raw', last: true }));
+  $('btnRec').addEventListener('click', () => startRecording(5));
   $('btnCal1').addEventListener('click', () => { send({ c: 'cal', step: 1 }); $('calState').textContent = 'Step 1: hold the club vertical, grip up…'; });
   $('btnCal2').addEventListener('click', () => { send({ c: 'cal', step: 2 }); $('calState').textContent = 'Step 2: club flat, face up…'; });
   $('btnLeverApply').addEventListener('click', () => {
@@ -844,7 +907,7 @@ async function init() {
 
 // hooks for web/dev/tests.html (UX-1, UX-10)
 window.GS_TEST = {
-  state, loadHistory, ingest, render, showTab, recomputeZones,
+  state, loadHistory, ingest, render, showTab, recomputeZones, handleMessage,
   newSession, setFbMode: (m) => { state.fbMode = m; state.setCount = 0; state.pending = null; },
 };
 init();

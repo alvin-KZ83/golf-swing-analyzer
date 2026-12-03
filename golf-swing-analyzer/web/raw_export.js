@@ -42,6 +42,9 @@
     const gLim = num(meta.rng_g) && num(meta.lsb_g) ? meta.rng_g * meta.lsb_g : 32768;
     const aLim = num(meta.rng_a) && num(meta.lsb_a) ? meta.rng_a * meta.lsb_a : 32768;
 
+    // a rejected motion (StickS3 lifecycle, docs/09 §5) has no swing id: "reject_<n>"
+    const reject = meta.kind === 'reject';
+    const sid = reject ? `reject_${meta.rid}` : meta.id;
     const rows = [HEAD];
     let lost = 0, gi = 0;
     const clipCount = AXES.map(() => ({ pos: 0, neg: 0 }));
@@ -67,7 +70,7 @@
       const seq = k0 === null ? null : k0 + i + lost;
       const rel = i + lost;  // without k0, seq is relative to the window's first sample
       const t = fs ? Math.round(((seq === null ? rel : seq) * 1e6) / fs) : null;
-      rows.push([csvField(ctx.session), meta.id, seq === null ? rel : seq, t, '', ...v, flags].join(','));
+      rows.push([csvField(ctx.session), sid, seq === null ? rel : seq, t, '', ...v, flags].join(','));
     }
 
     const md = {
@@ -76,7 +79,10 @@
       firmware: meta.fw || (hello && hello.fw) || null,
       firmware_commit: null,
       session_id: ctx.session || null,
-      swing_id: meta.id,
+      swing_id: sid,
+      record_kind: meta.kind || 'swing',
+      class: meta.cls || null,
+      window_end: meta.end || null,
       club_id: swing ? swing.club : null,
       handedness: swing ? swing.hand : null,
       mount_id: null,
@@ -116,7 +122,7 @@
         clipped_samples: Object.fromEntries(AXES.map((a, j) => [a, clipCount[j]])),
       },
       received: ctx.received ? ctx.received.toISOString() : null,
-      swing_record: swing || null,
+      swing_record: swing || null,  // the swing record, or the reject record for a rejected motion
     };
     if (!gapsKnown) {
       md.raw.warning = Array.isArray(meta.gaps)

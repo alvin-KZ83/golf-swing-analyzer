@@ -1,8 +1,23 @@
 # Work log: the hand-off file (rules in CLAUDE.md)
 
-Updated: 2026-12-03, cloud session. **Current task: none in flight. Steps A–D of docs/09 §5 are done
-for the StickS3** (the user's go-ahead, 2026-12-03). Details and checks: `golf-swing-analyzer/docs/09_g32_review.md` §6,
-`STATUS.md`. The hourly check-in was deleted: everything left waits on the user or the stick.
+Updated: 2026-12-03, cloud session. **Current task: 3D view of the swing (docs/09 step F), shown
+on the app's Now tab below the tempo card** (the user's request, 2026-12-03: "I want the 3d view
+of the swing to be shown below the current swing tempo analysis section. Also, provide me the new
+bin first"). The current bin (c4975ea, A–D) was re-sent first. Scope: StickS3 + app (Parts 1–2);
+`p3` keeps its behaviour. A–D details: `golf-swing-analyzer/docs/09_g32_review.md` §6, `STATUS.md`.
+
+## Plan 3D view (orientation only: club turning about fixed hands, brief §9.3 tier 2)
+Design: after each swing the stick sends `{"t":"trace","id","hz","t0","n","q"}`: club→world
+quaternions (world: X = target from the face at address, Z = up, from gravity at address), int16
+LE, base64, from the address to the window end, 200 Hz, ≤ 800 points (~6.5 kB). Computed from
+the analyser's reconstructed rates and bias (`Analyzer::clubTrace`, run right after `analyze`).
+- [ ] 3D-1 Python reference `club_trace()` + tests (vs the simulator's true orientation).
+- [ ] 3D-2 C++ twin + `compare_lifecycle.py` check (double, float).
+- [ ] 3D-3 Firmware (StickS3): send the trace after each swing record; builds; `p3` unchanged.
+- [ ] 3D-4 App: "Swing in 3D" card under the verdict card; head path by phase, club at a
+  scrubbed moment, face marker, ground + target line, face-on / down-the-line / top, drag, replay;
+  stored with the swing; demo session 8 gets simulated traces; tests.
+- [ ] 3D-5 Docs (03 protocol, 04/09), STATUS, README; checks; merged bin for the user.
 
 ## Waiting on the user
 1. **Flash and test A–D on the stick.** Merged image `firmware/dist/golfsense_sticks3_v0.4.0_c4975ea_merged.bin`

@@ -12,6 +12,15 @@ sent in chat) and answer the Koei clamp question (below). Next: the user's first
   ≤ 6 s, peak ≥ 25 dps) and the analyser's rejection rules. Offered: app connect retry +
   auto-reconnect; StickS3 default mount (+X toward the grip) once HW-1 confirms M5's axes.
 
+* User asked (2026-12-03): (1) the stick's orientation relative to the clubface; answered: long
+  axis along the shaft, USB end toward the grip, screen away from the shaft, turned 60° about the
+  shaft from the face direction toward the golfer (cradle arrow points at the target); calibration
+  (SR-9) measures the exact roll. (2) a 3D view of the swing; answered: yes as an orientation-only
+  view (brief §9.3 tier 2: the club turning about a fixed pivot, not the real head path, because
+  the accelerometer clips and position can't be integrated). Proposed: first a PC plot in
+  `raw_report.py swing`, then the phone app with a compact orientation trace sent per swing.
+  Waiting for the user's go-ahead.
+
 ## Bring-up (2026-12-03)
 - [x] Firmware rebuilt at `6b278f8` (no source change since P0): merged image for Espressif's web
   flasher (offset 0x0, sha256 99d67db9…), in `firmware/dist/` (git-ignored), sent to the user.

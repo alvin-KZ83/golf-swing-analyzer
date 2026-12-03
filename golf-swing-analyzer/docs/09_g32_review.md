@@ -151,3 +151,16 @@ Not done, by choice or waiting on the user:
   behaviour unchanged.
 * Conflicts 2–6 are still open; nothing in A–D decides them (speed stays `estimated`, face
   `experimental` in the schema-2 status fields).
+
+Found while building it (each is in the code and its tests):
+* **Downswing check:** it follows the rate direction during the backswing (the roll would hide
+  the reversal) and ignores reversals before 15° of turn (a forward press; putter 2°).
+* **Forward press:** it flipped v0.3's swing direction (taken from the first 0.35 s). New
+  analyser flag `sign_from_peak` (direction from the peak rate): off by default, so `p3` is
+  unchanged; on in the lifecycle path.
+* **Pause at the top ≥ 0.4 s:** it split the v0.3 analysis (taken as a new address). Fixed with an
+  optional onset for `analyze` (one motion from the last still run before the onset to the window
+  end), off by default.
+* **Analysis stack:** `analyzeWindow` keeps up to 8 v0.3 results on the stack (312 B each, the
+  record 1.3 kB), so the StickS3 analysis task has 16 kB (`p3` keeps 12 kB).
+* **Simulator:** `hitch_at_top_s` is ignored by the swing generator; the tests splice a pause in.

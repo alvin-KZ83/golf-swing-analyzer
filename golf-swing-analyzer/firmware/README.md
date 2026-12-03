@@ -5,8 +5,8 @@ over **Bluetooth LE**. One source tree builds for two boards:
 
 | PlatformIO env | Board | IMU | Flash / static RAM |
 |----------------|-------|-----|--------------------|
-| `sticks3` (default) | M5Stack StickS3 (development) | BMI270 at 1.6 kHz, I2C | 941.2 kB / 38.9 kB |
-| `p3` | GolfSense product board (`docs/05_product_design.md`, netlist `hw/design.py`) | LSM6DSV320X at 1.92 kHz, SPI (8 MHz; 10 MHz max per DS14623) | 766.7 kB / 34.5 kB |
+| `sticks3` (default) | M5Stack StickS3 (development) | BMI270 at 1.6 kHz, I2C | 957.2 kB / 42.6 kB |
+| `p3` | GolfSense product board (`docs/05_product_design.md`, netlist `hw/design.py`) | LSM6DSV320X at 1.92 kHz, SPI (8 MHz; 10 MHz max per DS14623) | 768.1 kB / 34.6 kB |
 
 Board differences live in `src/board.h` (`board_sticks3.cpp`, `board_p3.cpp`),
 `src/app_config.h` (rates, scales, buffers, mount) and `src/display.h`; the rest is shared.
@@ -29,6 +29,15 @@ Board differences live in `src/board.h` (`board_sticks3.cpp`, `board_p3.cpp`),
   `GS_P0` in `main.cpp` or in headers only the StickS3 build includes (`p3`: 766.7 kB / 34.5 kB,
   4 bytes of code more than before P0).
 
+* **Lifecycle capture (2026-12-03, StickS3 only; `docs/09_g32_review.md` §5 A–D): builds,
+  not yet run on the stick.** `lib/swing_core/lifecycle.*` is a 1:1 port of
+  `sim/swingsim/lifecycle.py`, checked on 21 seeded scenarios (`python sim/compare_lifecycle.py
+  [--float]`). No still address is needed; every captured motion gets a schema-2 record
+  (docs/03 §5.1); motions that are not swings are shown and sent as rejects with the reason;
+  manual recording; the StickS3 default mount (IMU X along the shaft). Thresholds are G3.2's
+  proposals (`lc-0.1`), to be tuned on real traces. `p3` keeps the v0.3 still-address capture
+  and its behaviour (its code grew 1.4 kB: the shared screen code has the new branches).
+
 ## Build and flash
 First time with a StickS3: follow [docs/08_bringup.md](../docs/08_bringup.md) (flashing from Chrome
 without PlatformIO, the app, the first checks).
@@ -45,20 +54,25 @@ If the project sits in a very deep folder, Windows' 260-character path limit
 can break the build. Set `PLATFORMIO_WORKSPACE_DIR=C:\pio\golfsense` first.
 
 ## Using it
-1. Power on. The screen shows "Hold still".
+1. Power on. The StickS3 shows "Ready" (the product board: "Hold still" until it is still).
 2. **Calibrate the mount once per club** (SR-9): hold KEY1 (front) for 1 s.
    * Step 1: club vertical, grip up, still for 2 s.
    * Hold KEY1 again, then step 2: club lying flat, face up, still for 2 s.
 
    The app's "Mount calibration" card does the same.
-3. Address the ball and hold still for about a second ("Ready"), then swing. About
-   0.2 s after the finish the screen shows:
+3. Address the ball and swing (StickS3: a still address helps but is not required; the
+   product board needs about a second of stillness, "Ready"). About 0.5 s after the finish
+   the screen shows:
    * the verdict ("In the zone" or one cue such as "Slower takeaway");
    * the tempo ratio, speed and face angle;
    * the tempo zone gauge with the last 10 swings.
 
    The feedback mode (every swing / learning / self-check) is set in the app's
    Setup tab (docs/04_presentation_design.md §4.3).
+
+   StickS3 only: a half swing shows "Partial swing" (tempo only, not counted); a motion that
+   was not a swing shows "No swing" with the reason (docs/03 §6). Manual recording: the app's
+   Setup → "Record 5 s", or `rec 5` on the serial port.
 
 | Button | Short press | Hold 1 s |
 |--------|-------------|----------|
@@ -69,7 +83,9 @@ can break the build. Set `PLATFORMIO_WORKSPACE_DIR=C:\pio\golfsense` first.
 | Path | Role |
 |------|------|
 | `lib/swing_core/swing_core.*` | Analysis: 1:1 port of `sim/swingsim/analysis.py` (portable C++17) |
-| `lib/swing_core/swing_capture.*` | Online segmentation of the live stream into swing windows (portable) |
+| `lib/swing_core/swing_capture.*` | Online segmentation of the live stream into swing windows (portable; `p3`) |
+| `lib/swing_core/lifecycle.*` | [StickS3] Lifecycle detector (G3.2 §3): online capture without a still address, then `analyzeWindow` (class, events with confidence, metrics with status). 1:1 port of `sim/swingsim/lifecycle.py` |
+| `lib/swing_core/lifecycle_json.cpp` | [StickS3] Swing and reject records, schema 2 (docs/03 §5.1) |
 | `lib/swing_core/swing_json.*` | Swing record (schema 1), with the zone verdict |
 | `lib/swing_core/feedback.*` | Zones and the one-cue verdict (Part 2 v0.3, coverage zones). Twin of `web/feedback.js` |
 | `src/imu_bmi270.*` | BMI270 at 1600 Hz, ±2000 dps / ±16 g, FIFO header mode, sample-rate calibration (SR-4); [P0] full register readback, I2C / FIFO counters, bench rates 200–1600 Hz |
@@ -79,7 +95,7 @@ can break the build. Set `PLATFORMIO_WORKSPACE_DIR=C:\pio\golfsense` first.
 | `src/store.*` | LittleFS: settings, per-club mount calibration, speed lever and zones, feedback mode, swing log |
 | `src/ui.*` | Screen (landscape 240 × 135). Twin of `web/dev/device_ui.js`; checked pixel-exact in `web/dev/device.html` |
 | `src/main.cpp` | Tasks: IMU (core 1, every 4 ms, also owns all internal-I2C traffic), analysis (core 0), main loop (keys, self-check question, screen) |
-| `test_host/` | PC test programs: analysis vectors (`main.cpp`), zone logic (`feedback_main.cpp`), screen draw calls (`ui_main.cpp` with `fake_m5/`), [P0] BMI270 parser and bench dump (`bmi270_test.cpp`) |
+| `test_host/` | PC test programs: analysis vectors (`main.cpp`), zone logic (`feedback_main.cpp`), screen draw calls (`ui_main.cpp` with `fake_m5/`), [P0] BMI270 parser and bench dump (`bmi270_test.cpp`), lifecycle windows and records (`lifecycle_main.cpp`, run by `sim/compare_lifecycle.py`) |
 
 ## Bench runs over USB (P0, StickS3)
 Open the serial monitor (`pio device monitor`) and type a command (docs/03_interfaces.md §7):
@@ -87,6 +103,7 @@ Open the serial monitor (`pio device monitor`) and type a command (docs/03_inter
 | Command | Effect |
 |---------|--------|
 | `bench <hz> <seconds>` | 200, 400, 800 or 1600 Hz for 1–60 s. Swing capture pauses; the raw frames and one record per FIFO poll go to PSRAM; 1600 Hz is restored; the run is dumped as text with a CRC32 |
+| `rec <seconds>` | Manual recording: the 1.5 s pre-roll plus 1–8 s, analysed and sent like any window |
 | `regs` | The last register readback |
 
 Simplest: `python sim/bench_capture.py --port COMx bench 1600 30` sends the command, saves the dump

@@ -11,6 +11,13 @@ Web Bluetooth needs a secure context: the page is served over HTTPS (or
 `http://localhost` during development) and can be installed as a PWA so it
 works offline at the range.
 
+**StickS3 lifecycle (2026-12-03, [09 §5](09_g32_review.md) steps A–D).** The StickS3 build
+captures with the lifecycle detector (no still address needed) and adds: schema-2 swing
+records (§5.1), `reject` messages for motions that were not swings, manual recording (`rec`),
+and a raw export of the last rejected motion. `proto` stays 1: these are new message types and
+fields only, and every schema-1 field is kept. The `p3` build is unchanged (schema 1, no
+`reject`).
+
 ## 1. GATT layout
 
 | Item | UUID | Properties |
@@ -42,11 +49,12 @@ the message is dropped. Metrics are re-sent on request (`sync`).
 | `t` | When | Content |
 |-----|------|---------|
 | `hello` | On connect | `fw`, `proto`, `imu`, `odr`, `name`, `mount` |
-| `status` | On change / request | `state` (`idle`/`address`/`swing`/`calib`), `club`, `mode`, `hand`, `batt` (%), `odr_meas` (Hz), `mount_cal` (bool for the current club), `n_swings` (this session), `skipped` (FIFO frames lost), `last_id`, `lever` (speed-model lever in use, m); [Part 2] `fb` (`every`/`learning`/`self`), `zone` (`auto`/`fixed`), `tw`, `fw` (current zone half-widths of this club); [P0, StickS3 only] `i2c_err` (failed IMU reads and writes), `junk` (FIFO bytes stepped over to resync: lost samples that leave no gap), `fifo_hwm` (highest FIFO fill, bytes), `poll_max_ms` (longest gap between FIFO polls), `win_drop` (swing windows dropped while the analysis was busy), `cfg_ok` (register readback matches), `imu_init` (INTERNAL_STATUS bits 3–0), `bench` (a bench run is active). Counters run since boot; `fifo_hwm` and `poll_max_ms` since boot or the last bench run |
-| `swing` | After each detected swing | Swing record (§5) |
+| `status` | On change / request | `state` (`idle`/`address`/`swing`/`calib`; StickS3: `idle`/`ready`/`swing`/`rec`/`cooldown`/`calib`, §6), `club`, `mode`, `hand`, `batt` (%), `odr_meas` (Hz), `mount_cal` (bool for the current club), `n_swings` (this session), `skipped` (FIFO frames lost), `last_id`, `lever` (speed-model lever in use, m); [Part 2] `fb` (`every`/`learning`/`self`), `zone` (`auto`/`fixed`), `tw`, `fw` (current zone half-widths of this club); [P0, StickS3 only] `i2c_err` (failed IMU reads and writes), `junk` (FIFO bytes stepped over to resync: lost samples that leave no gap), `fifo_hwm` (highest FIFO fill, bytes), `poll_max_ms` (longest gap between FIFO polls), `win_drop` (swing windows dropped while the analysis was busy), `cfg_ok` (register readback matches), `imu_init` (INTERNAL_STATUS bits 3–0), `bench` (a bench run is active). Counters run since boot; `fifo_hwm` and `poll_max_ms` since boot or the last bench run |
+| `swing` | After each detected swing | Swing record: schema 1 (§5), StickS3 schema 2 (§5.1) |
+| `reject` | [StickS3] After each captured motion that was not a swing | Schema-2 record without the schema-1 fields (§5.1): what it was (`cls`) and why (`cls_reason`). Not stored on the device; `id` counts rejects since power-on |
 | `feel` | [Part 2] The golfer answered the self-check question on the device | `id` (swing), `feel` (`good`/`off`), `match` (bool: feel agreed with the verdict) |
 | `cal` | Calibration progress | `step`, `ok`, `msg` |
-| `raw_begin` / `raw_end` | Around a binary raw-data message | `id`, `n` samples, `fs`, `lsb_g`, `lsb_a`, `fmt:"i16x6"`; [P0, StickS3 only] `k0`, `gaps`, `gaps_more`, `odr_req`, `rng_g`, `rng_a`, `fw`, `regs`, `R_cs`, `mount_cal`, `lever`, `putt` (§3.1) |
+| `raw_begin` / `raw_end` | Around a binary raw-data message | `id`, `n` samples, `fs`, `lsb_g`, `lsb_a`, `fmt:"i16x6"`; [P0, StickS3 only] `k0`, `gaps`, `gaps_more`, `odr_req`, `rng_g`, `rng_a`, `fw`, `regs`, `R_cs`, `mount_cal`, `lever`, `putt`, `kind` (`swing`/`reject`), `cls`, `end`, `rid` (rejects; their `id` is 0) (§3.1) |
 | `log` | Diagnostics | `msg` |
 
 Binary payload (type 2) after `raw_begin`: `n` samples of 6 × int16
@@ -54,8 +62,10 @@ little-endian (gx, gy, gz, ax, ay, az) in sensor axes, raw counts.
 
 ### 3.1 Raw swing export [P0] (docs/06_benchmark.md §6 c)
 
-The device keeps the raw window of the **last analysed swing** only; rejected motions are not
-kept. On the StickS3, `raw_begin` also carries what is needed to keep device time:
+The `p3` build keeps the raw window of the **last analysed swing** only. The StickS3 keeps two:
+the last swing and the last rejected motion (so picking the club up after a swing does not
+lose the swing's data). `{"c":"raw","last":true}` sends whichever came last. On the StickS3,
+`raw_begin` also carries what is needed to keep device time:
 
 | Field | Meaning |
 |-------|---------|
@@ -66,8 +76,11 @@ kept. On the StickS3, `raw_begin` also carries what is needed to keep device tim
 | `fw`, `regs` | Firmware version; register readback, e.g. `"00=24 02=00 21=01 40=ac …"` (hex) |
 | `R_cs`, `mount_cal` | The mount rotation the analysis used (9 numbers, row-major: row i = club axis i in sensor axes, as `swing_core.h`), and whether it came from the 2-pose calibration (SR-9) or is the nominal 60° roll |
 | `lever`, `putt` | The speed-model lever used (m; FR-11 fit or the default) and whether putt settings applied |
+| `kind`, `cls`, `end`, `rid` | `swing` or `reject`; the window's class and how it ended (§5.1); the reject number (rejects only; `id` is then 0) |
 
-The app (`web/raw_export.js`) writes two files per swing:
+The app (`web/raw_export.js`) writes two files per swing (a rejected motion: `reject_<rid>` in
+place of the id, in the file names and the `swing_id` column; the JSON adds `record_kind`,
+`class`, `window_end` and holds the reject record):
 * `golfsense_raw_<id>.csv`, the brief's raw format, one row per received sample:
   `session_id,swing_id,seq,t_sensor_us,t_host_us,ax_raw,ay_raw,az_raw,gx_raw,gy_raw,gz_raw,flags`.
   * `seq` = `k0` + position in the window + samples lost in earlier gaps; `t_sensor_us` =
@@ -97,6 +110,9 @@ from the window start, and the JSON says that the gap list is missing.
 | | `{"c":"cal","step":2}` | Pose 2 (club lying flat, face pointing up) → stores the mount for the current club |
 | `sync` | `{"c":"sync","after":41}` | Re-send stored swing records with id > 41 |
 | `raw` | `{"c":"raw","id":42}` | Send the raw window of swing 42 (if still in the device buffer) |
+| | `{"c":"raw","rid":7}` | [StickS3] The raw window of reject 7, if it is the last reject |
+| | `{"c":"raw","last":true}` | [StickS3] The raw window of the last captured motion, swing or reject |
+| `rec` | `{"c":"rec","s":5}` | [StickS3] Manual recording: the 1.5 s pre-roll plus the next `s` seconds (1–8), whatever the motion. The result comes as a `swing` or `reject` with `end` `manual` |
 | `time` | `{"c":"time","epoch":1764340000}` | Set the device clock for timestamps |
 | `lever` | `{"c":"lever","value":0.152}` | [v0.3, FR-11] Set the speed-model lever for the current club (the app fits it from launch-monitor speeds); `0` restores the default |
 
@@ -128,6 +144,54 @@ The device judges the values as written in this record (`tempo.ratio` to 0.01,
 always agree (UX-11). Records without `zone` (older firmware, demo data) are
 judged by the app itself with the same logic (`web/feedback.js`).
 
+
+### 5.1 Swing and reject records, schema 2 (StickS3)
+
+Every window the lifecycle detector captures gets one record. **Swings** (`cls` `full_swing`,
+`partial_swing`, `putt`) are `{"t":"swing"}` records with every schema-1 field above, stored and
+synced as before; **everything else** is `{"t":"reject"}` with the same new fields but no
+schema-1 metrics, and is not stored. Records are at most ~1.5 kB.
+
+```json
+{"t":"swing","schema":2,"id":1,"ts":0,"club":"driver","mode":"full","hand":"R",
+ "tempo":{…},"backswing_deg":205.0,"speed":{…},"face":{…},"address":{…},"impact":true,"quality":{…},
+ "alg":"lc-0.1","cls":"full_swing","cls_conf":"high","cls_reason":null,"end":"finish","addr":"still",
+ "win":{"k0":0,"n":5475,"fs":1575.065},
+ "ev":{"onset":{"t":1.3159,"c":"high"},"top":{"t":2.2322,"c":"high"},"passage":{"t":2.62,"c":"high"},
+       "contact":{"t":2.6193,"c":"medium"},"finish":{"t":2.9758,"c":"medium"}},
+ "m":{"back_s":{"v":0.916,"st":"measured"},"down_s":{"v":0.387,"st":"measured","end":"contact"},
+      "ratio":{"v":2.37,"st":"derived","end":"contact"},"follow_s":{"v":0.356,"st":"measured","end":"contact"},
+      "total_s":{"v":1.66,"st":"measured"},"backswing_deg":{"v":205.0,"st":"estimated"},
+      "speed_mph":{"v":71.2,"st":"estimated"},"face_deg":{"v":4.8,"st":"experimental"},
+      "peak_dps":{"v":1907,"st":"measured"},"peak_axes_dps":[1314,499,1341],"peak_axes_clip":[false,false,false]},
+ "clip_ms":{"address":[0,0,0,0,0,0],"backswing":[0,0,0,0,0,0],"downswing":[0,0,0,0,36.8,0],
+            "follow_through":[0,0,0,5.7,0.6,5.1],"finish":[0,0,0,0,0,0]},
+ "loss":{"gaps":0,"lost":0},"zone":{…}}
+{"t":"reject","schema":2,"id":1,"ts":0,"club":"driver","mode":"full","hand":"R","alg":"lc-0.1",
+ "cls":"handling","cls_conf":"medium","cls_reason":"peak 94 deg/s; downswing peak 94 dps < 150",
+ "end":"stopped","addr":null,"win":{"k0":64,"n":7285,"fs":1601.28},
+ "ev":{"onset":{"t":1.5001,"c":"medium"},"top":{"t":null,"why":"no swing found: downswing peak 94 dps < 150"},…,
+       "finish":{"t":3.3492,"c":"medium"}},
+ "m":{"back_s":{"v":null,"st":"unavailable"},…,"total_s":{"v":1.849,"st":"measured"},"peak_dps":{"v":94,"st":"measured"},…},
+ "clip_ms":{"before":[…],"motion":[…],"finish":[…]},"loss":{"gaps":0,"lost":0}}
+```
+(Examples from the host build, `sim/compare_lifecycle.py`; `…` marks fields left out here.)
+
+| Field | Meaning |
+|-------|---------|
+| `alg` | Detector and threshold version (`lc-0.1`: G3.2's proposed values, **not validated on real swings**) |
+| `cls` | `full_swing` (backswing ≥ 150°), `partial_swing`, `putt` (putt mode), `aborted` (a turn back with no proper downswing), `handling` (slow or small: waggles, picking the club up), `timeout` (no finish within 8 s), `uncertain`, `no_motion` |
+| `cls_conf`, `cls_reason` | `high`/`medium`/`low`; why it is not a swing (`null` for swings) |
+| `end` | How the window ended: `finish` (rest after a downswing), `stopped` (rest without one), `timeout`, `split` (the next motion began during the post-roll), `manual` (`rec`) |
+| `addr` | Address the analysis found: `still` (relaxed: < 12 °/s, 0.25 s), `weak` (a brief quiet moment; lower confidence), `null` (no swing) |
+| `win` | The window: `k0` (absolute index of its first sample, as §3.1), `n` samples, measured `fs` |
+| `ev` | Events in seconds from the window's first sample: `onset`, `top`, `passage` (back through the address angle), `contact` (shock; unvalidated), `finish`. Each has `t` and a confidence `c`, or `t: null` and `why` |
+| `m` | Metrics as `{"v", "st"}`; `st` is `measured`, `derived`, `estimated`, `experimental` or `unavailable` (then `v` is `null`). `end` on `down_s`, `ratio`, `follow_s`: whether the downswing ends at `contact` or, with no shock, at `passage`. `follow_s` = that end to `finish`; `total_s` = `onset` to `finish`. Speed is `estimated` (rate × lever) and face `experimental` (conflicts 3 and 4, [06 §4](06_benchmark.md)) |
+| `peak_axes_dps`, `peak_axes_clip` | Peak rate per gyro axis after the onset, and whether that axis reached the rail |
+| `clip_ms` | Milliseconds at the rail per phase, per axis (gyro x y z, accel x y z). Swing phases: `address`, `backswing`, `downswing`, `follow_through`, `finish`; others: `before`, `motion`, `finish` |
+| `loss` | FIFO gaps in the window and the samples lost |
+| `zone` | As schema 1, for `full_swing` and `putt` only: partial swings get no verdict and stay out of the zones and statistics, on the device and in the app |
+
 ## 6. Device states and buttons (StickS3)
 
 | Input | Action |
@@ -146,6 +210,19 @@ Screens (docs/04 §5.1, pixel-exact mock in `web/dev/device.html`):
 * KEY2 toggles to the session summary for the current club.
 * Low-confidence speed and face values are drawn grey with a "~".
 
+StickS3 lifecycle capture ([09 §5](09_g32_review.md)):
+* No still address is needed; the header dot is green while the club is still ("Ready"),
+  amber while a motion is captured, red while recording, grey otherwise. "Hold still" only
+  after an 8 s timeout, until the club rests.
+* **"No swing"** (amber bar) with what it was and why, e.g. "Aborted swing / never returned
+  through address". Handling and no-motion rejects are shown only when no swing result is on
+  the screen (picking the club up does not hide the result) and never interrupt the self-check
+  question; a manual recording always shows its result.
+* **"Partial swing"**: the tempo only; not judged, not in the zones or the session summary.
+* **"Recording"** with the seconds left (`rec`).
+* `status.state`: `idle` (moving, nothing captured), `ready` (still), `swing`, `rec`,
+  `cooldown` (after a timeout), `calib`.
+
 ## 7. USB serial (StickS3, P0 bench runs)
 
 Line commands on the USB serial port (USB CDC; any terminal, lines end in `\n`). For bench
@@ -154,7 +231,11 @@ tests of Gates A, B and D (docs/06_benchmark.md §5); not used by the app.
 | Command | Effect |
 |---------|--------|
 | `bench <hz> <seconds>` | Bench run at 200, 400, 800 or 1600 Hz for 1–60 s. Swing capture pauses; the raw frames and one record per FIFO poll go to PSRAM; then 1600 Hz is restored and the run is dumped (below). Refused during mount calibration or another run |
+| `rec <seconds>` | [StickS3] Manual recording, as `{"c":"rec"}`: 1–8 s plus the 1.5 s pre-roll |
 | `regs` | The last register readback (at boot and around each bench run) |
+
+Every captured window also prints its record (as sent over BLE), `no swing: <cls> (<reason>)`
+for rejects, and `window <cls>, end <end>, analysis <ms> ms …, <n> samples, stack free <bytes>`.
 
 Dump (`firmware/src/bench_dump.h`; parsed by `sim/raw_report.py`):
 

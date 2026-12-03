@@ -35,6 +35,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from swingsim.analysis import AnalysisConfig, analyze  # noqa: E402
 from swingsim.config import CLUBS, MOUNTS  # noqa: E402
 from swingsim.imu import ImuRecording, mount_rotation  # noqa: E402
+from swingsim.lifecycle import LifecycleConfig, Window, analyze_window  # noqa: E402
 
 AXES = ("gx", "gy", "gz", "ax", "ay", "az")   # firmware order (FIFO payload)
 CSV_AXES = ("ax", "ay", "az", "gx", "gy", "gz")  # the brief's CSV order
@@ -213,7 +214,7 @@ def bench_stats(run: BenchRun) -> dict:
 @dataclass
 class SwingExport:
     session: str
-    swing_id: int
+    swing_id: int | str      # "reject_<n>" for a rejected motion (StickS3 lifecycle)
     seq: np.ndarray          # (M,) sample index (absolute if meta says so)
     t_us: np.ndarray         # (M,) device time
     raw: np.ndarray          # (M, 6) firmware order gx gy gz ax ay az
@@ -229,7 +230,8 @@ def read_swing_export(csv_path: Path, json_path: Path | None = None) -> SwingExp
         raise ValueError(f"not a raw swing export (header {lines[0]!r})")
     rows = [ln.split(",") for ln in lines[1:] if ln.strip()]
     session = rows[0][0] if rows else ""
-    swing_id = int(rows[0][1]) if rows else -1
+    sid = rows[0][1] if rows else "-1"
+    swing_id = int(sid) if sid.lstrip("-").isdigit() else sid
     seq = np.array([int(r[2]) for r in rows], dtype=np.int64)
     t_us = np.array([int(r[3]) if r[3] else -1 for r in rows], dtype=np.int64)
     csv_vals = np.array([[int(v) for v in r[5:11]] for r in rows], dtype=np.int32).reshape(-1, 6)
@@ -343,6 +345,20 @@ def swing_stats(ex: SwingExport, club: str | None = None) -> tuple[dict, ImuReco
                       dict(events=ok[0].events, metrics=ok[0].metrics,
                            quality={k: v for k, v in ok[0].quality.items() if k != "bias_dps"},
                            more_swings=len(ok) - 1))
+    # the lifecycle detector's view (docs/09 §5): the whole export analysed as one manual window,
+    # next to what the device said (the schema-2 record in the metadata, if any)
+    lc_cfg = LifecycleConfig.for_club(CLUBS[club].putter, fs=rec.fs)
+    win = Window(samples=ex.raw, k=rec.k.astype(np.int64), k0=int(ex.seq[0]), onset=0, finish=-1, reason="manual",
+                 peak_dps=0.0, downswing=False)
+    lw = analyze_window(rec, win, cfg, lc_cfg)
+    st["lifecycle"] = dict(
+        cls=lw["cls"], cls_conf=lw["cls_conf"], cls_reason=lw["cls_reason"], address=lw["address"],
+        events={k: (v["t"] if v["t"] is not None else "– " + str(v["reason"])) for k, v in lw["events"].items()},
+        metrics={k: v["v"] for k, v in lw["metrics"].items() if k in ("tempo_ratio", "follow_through_s", "total_s",
+                                                                      "backswing_deg", "peak_rate_dps")})
+    dr = m.get("swing_record") or {}
+    if dr.get("schema") == 2:
+        st["device"] = dict(kind=dr.get("t"), cls=dr.get("cls"), end=dr.get("end"), reason=dr.get("cls_reason"))
     ev = ok[0].events if ok else None
     t = rec.t
     ph = phase_of(t, ev)
@@ -484,6 +500,16 @@ def swing_markdown(st: dict) -> str:
                  f"(relative to address); confidence {q['confidence']}")
         L.append(f"* Firmware-style totals (takeaway → impact): gyro clipped {q['gyro_saturated_ms']:.1f} ms, "
                  f"not rebuilt {q['gyro_unrecovered_ms']:.1f} ms; accel clipped {q['accel_saturated_ms']:.1f} ms")
+    lc = st.get("lifecycle")
+    if lc:
+        dv = st.get("device")
+        L.append(f"* Lifecycle analysis (lc, whole export as one window): **{lc['cls']}** ({lc['cls_conf']})"
+                 + (f": {lc['cls_reason']}" if lc["cls_reason"] else "")
+                 + (f"; the device said {dv['cls']} (end {dv['end']}"
+                    + (f": {dv['reason']}" if dv["reason"] else "") + ")" if dv else ""))
+        L.append("* Lifecycle events (s): " + ", ".join(
+            f"{k} {v:.4f}" if isinstance(v, float) else f"{k} {v}" for k, v in lc["events"].items()))
+        L.append("* Lifecycle metrics: " + ", ".join(f"{k} {_fmt(v, 3)}" for k, v in lc["metrics"].items()))
     if st.get("address"):
         a = st["address"]
         L.append(f"* Address {a['s']:.2f} s: gyro RMS {a['gyro_rms_dps']:.2f} dps; quiet by the design's test "

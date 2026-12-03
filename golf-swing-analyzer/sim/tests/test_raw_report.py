@@ -214,3 +214,27 @@ def test_cli_writes_report(tmp_path):
     log.write_text(rr.write_bench_dump(_header(800), polls, k, raw))
     assert rr.main(["bench", str(log), "--out", str(out)]) == 0
     assert "Bench run 1: 800 Hz" in (out / "report.md").read_text()
+
+
+def test_report_shows_the_lifecycle_view_and_reads_rejects(tmp_path):
+    """SYNTHETIC: the report adds the lifecycle class next to the device's, and reads a
+    rejected motion's export (swing_id "reject_<n>", docs/03 §3.1)."""
+    p, rec = _swing_export(tmp_path)
+    ex = rr.read_swing_export(p)
+    ex.meta["swing_record"] = dict(t="swing", schema=2, cls="full_swing", end="finish", cls_reason=None)
+    st, _, _ = rr.swing_stats(ex)
+    assert st["lifecycle"]["cls"] == "full_swing" and st["device"]["cls"] == "full_swing"
+    assert st["lifecycle"]["metrics"]["tempo_ratio"] == pytest.approx(
+        st["analysis"]["metrics"]["tempo_ratio"], abs=0.05)
+    text = rr.swing_markdown(st)
+    assert "Lifecycle analysis" in text and "the device said full_swing" in text
+    # the same samples exported as a reject
+    lines = p.read_text().splitlines()
+    csv = "\n".join([lines[0]] + [",".join([r[0], "reject_3", *r[2:]]) for r in (ln.split(",") for ln in lines[1:])]) + "\n"
+    q = tmp_path / "golfsense_raw_reject_3.csv"
+    q.write_text(csv)
+    q.with_suffix(".json").write_text(p.with_suffix(".json").read_text())
+    ex2 = rr.read_swing_export(q)
+    assert ex2.swing_id == "reject_3"
+    st2, _, _ = rr.swing_stats(ex2)
+    assert "reject_3" in rr.swing_markdown(st2)

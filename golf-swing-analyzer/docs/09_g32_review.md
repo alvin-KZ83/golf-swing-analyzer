@@ -127,3 +127,27 @@ Pilot targets once real labelled data exists (G3.2 §7, proposed, not results):
 * ≤ 5 % false detections on handling and waggles;
 * median onset and top timing error < 50 ms, finish < 100 ms;
 * no silent sample loss.
+
+## 6. Status of steps A–D (2026-12-03, StickS3 only)
+
+The user's go-ahead (2026-12-03): "go ahead with A–D, StickS3 only for now". Done, and checked on
+the PC; **not yet run on the stick**.
+
+| Step | Done | Where | Checks |
+|------|------|-------|--------|
+| C | Lifecycle detector: Python reference, C++ twin, equivalence check. Thresholds = G3.2's proposals (`lc-0.1`), unvalidated | `sim/swingsim/lifecycle.py`, `firmware/lib/swing_core/lifecycle.*` | `sim/tests/test_lifecycle.py` (25: pauses at the top, forward press, waggles, repeats, timeout, clipping, FIFO gap, manual); sweep: 0 false swings in 80 non-swing runs, 108/108 swings captured; `sim/compare_lifecycle.py` ALL MATCH (double, float) |
+| D | Schema 2: class, events with confidence or reason, metrics with status, follow-through, total, clipping by phase, sample loss; schema-1 fields kept | `lifecycle_json.cpp`, docs/03 §5.1 | records ≤ 1.53 kB (buffer 2 kB); app tests |
+| A | Rejects visible: "No swing" + reason on the stick; `{"t":"reject"}` to the app; the last reject's window kept for raw export next to the last swing's | `firmware/src/main.cpp`, `ui.cpp`, `web/app.js` | screen mock 35 scenarios, C++ = JS (D-5); app tests 15/15 |
+| A′ | StickS3 default mount: IMU X along the shaft toward the grip (M5Stack's diagram) | `main.cpp` `buildConfig`; sim twin `swingsim.imu.sticks3_axes` | `sim/tests/test_sticks3_mount.py`: uncalibrated tempo error 0.02 (was 2.6), face p95 1.1° (was 3–8°). Still to confirm with HW-1 |
+| B | Manual recording: app "Record 5 s", `{"c":"rec","s":N}`, serial `rec N` (1–8 s + 1.5 s pre-roll); raw export of the last motion | `main.cpp`, `web/app.js` | builds; the C++ manual window is in the equivalence check |
+
+Not done, by choice or waiting on the user:
+* **No key for manual recording**: KEY2 hold is already putt mode. The app and the serial port
+  start it.
+* **Step 0 and the tuning**: the thresholds need the user's real traces (serial log lines,
+  manual recordings with labels). `python sim/raw_report.py swing <csv>` now shows the lifecycle
+  class of an export next to the device's.
+* **`p3`** keeps the v0.3 capture (the scope rule). Its code grew 1.4 kB (shared screen code);
+  behaviour unchanged.
+* Conflicts 2–6 are still open; nothing in A–D decides them (speed stays `estimated`, face
+  `experimental` in the schema-2 status fields).

@@ -1,4 +1,4 @@
-# Status — 2026-11-30
+# Status — 2026-12-03
 
 ## Decisions from the user (recorded in doc 01, header and §9)
 Android → BLE + Web Bluetooth · **shaft clamp directly below the grip**
@@ -15,6 +15,13 @@ to close when laid out (clamp concept open: the user's decision).
   (main gap: capture/segmentation too strict and silent; proposed lifecycle detector), the user's
   G3.2 mount (stick on 2 M2 screws only; 15/16 mm bore needs a liner; ~38–40 g with the stick [A]),
   conflicts 6–8, and the proposed order of work.
+* **G3.2 steps A–D done for the StickS3 (2026-12-03; the user's go-ahead, StickS3 only):
+  `docs/09_g32_review.md` §6.** Lifecycle detector (no still address; Python reference, C++
+  twin, equivalence check), schema-2 records (class, events with confidence, metrics with
+  status, follow-through, total, clipping by phase), rejects shown with the reason on the stick
+  and in the app, manual recording, raw export of the last motion, StickS3 default mount
+  (IMU X along the shaft). Thresholds unvalidated (`lc-0.1`): next, real traces. `p3` unchanged
+  in behaviour.
 * **StickS3 shaft cradle (2026-12-02): `docs/07_sticks3_cradle.md` v0.1**, model
   `sim/sticks3_cradle.py`, STLs in `sim/out/cad/sticks3_cradle*.stl`. Snap-in tray on a lined
   V-groove, two zip ties, roll arrow; 32.7 g with the stick. Not yet printed. M5Stack's IMU
@@ -28,11 +35,11 @@ to close when laid out (clamp concept open: the user's decision).
 | Part | State |
 |------|-------|
 | Part 1 design | **v0.3** in `docs/01_design_requirements.md`; iterations in `docs/02_iteration_log.md` |
-| Part 1 simulation | `pytest sim/tests` passes (62 tests, all parts). v0.3 meets every requirement for beginner / female 15 hcp / average male (driver ≤ ≈ 100 mph, irons ≤ ≈ 75 mph). Tempo is accurate at every speed |
-| C++ analysis | Matches Python on 14 test recordings (double, float, streaming capture) |
+| Part 1 simulation | `pytest sim/tests` passes (95 tests, all parts, 2026-12-03). v0.3 meets every requirement for beginner / female 15 hcp / average male (driver ≤ ≈ 100 mph, irons ≤ ≈ 75 mph). Tempo is accurate at every speed |
+| C++ analysis | Matches Python on 14 test recordings (double, float, streaming capture); the StickS3 lifecycle detector matches its reference on 21 scenarios (`sim/compare_lifecycle.py`, double and float) |
 | **Part 2 design** | **v0.3** in `docs/04_presentation_design.md`: coverage zones, one cue per swing, 3 feedback modes, phone and device screens. All checks pass (§8 there) |
-| Firmware | Two builds from one source tree via a board layer (`board.h`):<br>• `sticks3` (M5Unified): 941.2 kB flash, 38.9 kB RAM (with P0, built 2026-11-30);<br>• `p3` (product board: LSM6DSV320X driver, ST7789 via M5GFX, power management): 766.7 kB, 34.5 kB RAM (unchanged by P0 apart from 4 bytes of code).<br>Zones, feedback modes and the screen are in both. **Neither has run on hardware yet**.<br>**P0 (StickS3, `docs/06_benchmark.md` §6):** full BMI270 register readback, I2C / FIFO diagnostics in `status`, `bench <hz> <s>` over USB serial (200–1600 Hz, framed dump with CRC32), raw swing export with `k0`, gaps and the mount; host tool `sim/raw_report.py` |
-| Web app | Now / Session / Progress / Setup, with the demo history. The Web Bluetooth path is untested without a sensor |
+| Firmware | Two builds from one source tree via a board layer (`board.h`):<br>• `sticks3` (M5Unified): 957.2 kB flash, 42.6 kB RAM (with P0 and the lifecycle capture, built 2026-12-03);<br>• `p3` (product board: LSM6DSV320X driver, ST7789 via M5GFX, power management): 768.1 kB, 34.6 kB RAM (behaviour unchanged by P0 and the lifecycle work; +1.4 kB of shared screen code).<br>Zones, feedback modes and the screen are in both. **Neither has run on hardware yet**.<br>**P0 (StickS3, `docs/06_benchmark.md` §6):** full BMI270 register readback, I2C / FIFO diagnostics in `status`, `bench <hz> <s>` over USB serial (200–1600 Hz, framed dump with CRC32), raw swing export with `k0`, gaps and the mount; host tool `sim/raw_report.py`.<br>**Lifecycle (StickS3, `docs/09_g32_review.md` §5–6):** capture without a still address, schema-2 records, `reject` messages and "No swing" screens, `rec` (manual recording), raw export of the last swing and the last reject, StickS3 default mount |
+| Web app | Now / Session / Progress / Setup, with the demo history. Schema 2: rejects shown with the reason, partial swings listed but not counted, follow-through; Setup → "Record 5 s", "Raw data of last motion". The Web Bluetooth path is untested with the sensor |
 | **Part 3 design** | **v0.5**, with v0.6 in progress (clamp redesign, snap fits), in `docs/05_product_design.md`. Clip unit, 52 × 25 × 13.7 mm, 22.8 g with the v0.3 band in the CAD (the side module would have made it 35.9 g):<br>• ESP32-S3-MINI-1-N4R2;<br>• LSM6DSV320X at 1.92 kHz;<br>• ER-TFT1.14-2 screen (same panel type as Part 2);<br>• 502030 cell, 250 mAh;<br>• MCP73831 charger with load sharing;<br>• RT9080 LDO;<br>• USB-C.<br>Clamp: lined V-groove + strap, fits 12.5–16.5 mm shafts; **the tensioning mechanism is open again** (torsion bar not buildable, side module does not close). The CAD still shows the v0.3 band. Electronics as code in `hw/`: netlist, design-rule check, BOM, schematic sheets, and a **KiCad schematic** (`hw/kicad/`). **KiCad 10 is installed: its ERC passes with 0 violations and its own netlist matches the design.** The module uses its real pads. The display and IMU are checked against their datasheets. Concept CAD and STLs in `sim/out/cad/`. **No PCB or hardware yet** |
 
 ## Part 3 checks (virtual)
@@ -95,14 +102,16 @@ to close when laid out (clamp concept open: the user's decision).
   for clashes in CAD, including while snapping in.
 * `pytest sim/tests`: 62 pass (2026-12-02; 6 of them the StickS3 cradle).
 ## Part 2 checks (all in the virtual environment)
-* `web/dev/tests.html`: 13 checks pass (IR-3 raw export added 2026-11-30).
+* `web/dev/tests.html`: 15 checks pass (IR-3 raw export added 2026-11-30; the schema-2 flow and
+  the reject raw export 2026-12-03).
   * UX-3 on 120 simulated learners.
   * JS = C++ on 38,400 swings.
   * Contrast in both themes, timing, DOM.
 * `web/dev/device.html`: 7 checks pass.
-  * 25 StickS3 screen states drawn with the real M5GFX glyphs: nothing clipped or
-    overlapping, contrast ≥ 4.66 : 1, verdict 18 px, tempo 46 px.
-  * `ui.cpp` built on the PC draws the identical 1,201 calls.
+  * 35 StickS3 screen states (10 for the lifecycle: ready, recording, "No swing", partial
+    swing) drawn with the real M5GFX glyphs: nothing clipped or overlapping, contrast ≥
+    4.66 : 1, verdict 18 px, tempo 46 px.
+  * `ui.cpp` built on the PC draws the identical 1,484 calls.
 * `sim/study_feedback.py`: zone controller variants scored on the population
   (v0.2 step controller vs v0.3 coverage zones).
 
@@ -123,6 +132,9 @@ to close when laid out (clamp concept open: the user's decision).
    cradle, mount calibration, first swings). The plan for the brief's gates: `docs/06_benchmark.md` §5:
    * Print the cradle's fit test, then the cradle (`docs/07_sticks3_cradle.md` §5–6).
    * Flash, and run the "to check first" list in `firmware/README.md`.
+   * Flash the lifecycle build (merged image `…_c4975ea…`), then send the serial `window …` and
+     `no swing: …` lines of a few real swings, and labelled manual recordings (app "Record 5 s",
+     then "Raw data of last motion"): they tune the detector (`docs/09_g32_review.md` §6).
    * Gate A first: `bench 1600 30` (and 200 / 400 / 800) still on the desk, with BLE connected,
      then `python sim/raw_report.py bench <serial log>`. Then six-face (`raw_report.py sixface`),
      then slow and faster swings with raw exports (`raw_report.py swing`).
@@ -141,7 +153,9 @@ to close when laid out (clamp concept open: the user's decision).
 * KiCad 10.0.8 is installed per user at `%LOCALAPPDATA%\Programs\KiCad\10.0` (winget `KiCad.KiCad`).
   `hw/kicad_export.py` finds `kicad-cli` there, or through the `KICAD_CLI` variable.
   KiCad's default global library tables were copied to `%APPDATA%\kicad\10.0`.
-* Part 1: `python -m pytest sim/tests`; `python sim/compare_cpp.py --float --capture`.
+* Part 1: `python -m pytest sim/tests`; `python sim/compare_cpp.py --float --capture`;
+  `python sim/compare_lifecycle.py [--float]` (StickS3 lifecycle). `pytest` rewrites the KiCad
+  files in `hw/kicad/` (new UUIDs): `git checkout -- hw/kicad/` before committing.
 * Cloud (Linux) session: `bash sim/setup_env.sh /home/user/venvs/golfsim`, then
   `/home/user/venvs/golfsim/bin/pip install ziglang platformio`. The cloud environment
   "golf-swing-analyzer" (personal, 2026-11-30) allows the PlatformIO registry

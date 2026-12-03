@@ -16,8 +16,14 @@ G3.2 brief/STLs to the repo (don't add them).
     captured, 6 golfers x 3 clubs; tempo max error 0.02 (full), putter 0.19 on one jittered
     stroke, same as the v0.3 path (not a regression);
   * the simulator ignores `hitch_at_top_s`: the tests splice a pause in.
-- [ ] C2. C++ twin `firmware/lib/swing_core/lifecycle.{h,cpp}` + host program + vectors +
-  `sim/compare_lifecycle.py` (exact match on window bounds, class, events).
+- [x] C2. C++ twin `firmware/lib/swing_core/lifecycle.{h,cpp}` + `lifecycle_json.cpp` (schema-2
+  record, ≤ 1.5 kB) + `test_host/lifecycle_main.cpp` + `sim/compare_lifecycle.py` (21 seeded
+  scenarios generated on the fly, not stored; also run by `test_firmware_host.py`). ALL MATCH
+  double and float; `compare_cpp.py` ALL MATCH. Commit `c47b65e`. Findings:
+  * a pause at the top ≥ 0.4 s split the v0.3 analysis (taken as a new address). Fixed with an
+    optional onset for `analyze` (one motion from the last still run before the onset to the
+    window end), default off;
+  * p3: rodata identical to the baseline, `.flash.text` +592 B (the default-off branches).
 - [ ] A/A′/B/C3/D firmware (StickS3 only): lifecycle capture in imuTask; analysisTask runs
   `analyze_window`; schema-2 record (v1 fields kept); `{"t":"reject"}` + "No swing" on the
   screen; last window always exportable; manual record (`rec <s>` serial, `{"c":"rec"}` BLE);

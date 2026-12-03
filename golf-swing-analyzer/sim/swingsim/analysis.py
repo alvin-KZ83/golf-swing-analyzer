@@ -43,6 +43,9 @@ class AnalysisConfig:
     hands_lever_m: float = 0.18         # omega method: extra lever for hand speed
     sat_reconstruct: bool = False       # v0.2: rebuild clipped gyro samples
     acc_reconstruct: bool = False       # v0.3: lever-arm transfer + fill clipped accel
+    sign_from_peak: bool = False        # lifecycle (StickS3): swing direction from the fastest
+                                        # sample (the downswing), not the first 0.35 s (a forward
+                                        # press can turn those the wrong way)
 
     @classmethod
     def for_mode(cls, club: Club, mount: Mount, **kw) -> "AnalysisConfig":
@@ -285,7 +288,11 @@ def _analyze_segment(rec, cfg, t, w, f, g_sat, g_bad, a_sat, s0, s1, m0, m1,
     k_ax = evecs[:, -1]
     rate = w_swing @ k_ax
     first = slice(0, min(n, int(0.35 * fs)))
-    if np.trapezoid(rate[first], tt[first]) < 0:
+    if cfg.sign_from_peak:
+        flip = rate[int(np.argmax(np.abs(rate[: min(n, m1 - i0)])))] > 0
+    else:
+        flip = np.trapezoid(rate[first], tt[first]) < 0
+    if flip:
         k_ax, rate = -k_ax, -rate
     theta = np.concatenate([[0], np.cumsum(0.5 * (rate[1:] + rate[:-1]) * np.diff(tt))]) / DEG
     w_perp = np.linalg.norm(wc - np.outer(roll_rate, s_ax), axis=1) / DEG

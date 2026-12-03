@@ -60,6 +60,8 @@ struct Config {
                                             // (accel clips); rigid for a high-g IMU
   double hands_lever_m = 0.143;             // omega model lever (per club, [A])
   bool sat_reconstruct = true;              // v0.2: cross-axis gyro reconstruction
+  bool sign_from_peak = false;              // lifecycle (StickS3): swing direction from the
+                                            // fastest sample, not the first 0.35 s
 
   // Defaults for the putter (analysis.py AnalysisConfig.for_mode)
   void applyPuttDefaults();

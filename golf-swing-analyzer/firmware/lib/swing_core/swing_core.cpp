@@ -428,10 +428,21 @@ bool Analyzer::segment(const Input& in, const Config& cfg, size_t s0, size_t s1,
     rate_[k] = static_cast<real>(dot(ws, kax));
   }
   {
-    const size_t m = std::min(n, static_cast<size_t>(0.35 * fs));
-    double area = 0;
-    for (size_t k = 1; k < m; ++k) area += 0.5 * (rate_[k] + rate_[k - 1]) * (tt[k] - tt[k - 1]);
-    if (area < 0) {
+    bool flip;
+    if (cfg.sign_from_peak) {
+      // the fastest sample is in the downswing, which turns the negative way
+      const size_t lim = std::min(n, m1 - i0);
+      size_t ip = 0;
+      for (size_t k = 1; k < lim; ++k)
+        if (std::fabs(rate_[k]) > std::fabs(rate_[ip])) ip = k;
+      flip = rate_[ip] > 0;
+    } else {
+      const size_t m = std::min(n, static_cast<size_t>(0.35 * fs));
+      double area = 0;
+      for (size_t k = 1; k < m; ++k) area += 0.5 * (rate_[k] + rate_[k - 1]) * (tt[k] - tt[k - 1]);
+      flip = area < 0;
+    }
+    if (flip) {
       kax = kax * -1.0;
       for (size_t k = 0; k < n; ++k) rate_[k] = -rate_[k];
     }

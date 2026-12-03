@@ -27,7 +27,7 @@ table valid (8 MB layout); header DIO / 80 MHz / 8 MB, same bootloader bytes as 
 that booted. So the file here is good: likely damaged in transfer, or a flasher setting. Sent
 `firmware/dist/golfsense_sticks3_v0.4.0_c4975ea.zip` (merged + 4 parts + SHA256SUMS.txt + FLASH.txt).
 Asked for: the exact error and where it appears, the downloaded file's size and SHA-256.
-3D work paused on the user's stop (3D-2 in progress, uncommitted: `Analyzer::clubTrace`, host print,
+3D work paused on the user's stop (3D-2 in progress, on branch `claude/determined-lamport-lf4055` at `8a03ae2`, not on main: `Analyzer::clubTrace`, host print,
 compare_lifecycle trace check; not yet run to the end).
 
 ## Waiting on the user

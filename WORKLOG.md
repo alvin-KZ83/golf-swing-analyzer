@@ -19,6 +19,17 @@ the analyser's reconstructed rates and bias (`Analyzer::clubTrace`, run right af
   stored with the swing; demo session 8 gets simulated traces; tests.
 - [ ] 3D-5 Docs (03 protocol, 04/09), STATUS, README; checks; merged bin for the user.
 
+## Bin reported corrupt (2026-12-03)
+The user reported "The bin is corrupt" (no details yet) for the re-sent c4975ea merged image. Checked
+here: all four regions (bootloader 0x0, partitions 0x8000, boot_app0 0xe000, app 0x10000) match the
+build byte for byte; esptool 4.9 image_info: bootloader and app checksums and SHA-256 valid; partition
+table valid (8 MB layout); header DIO / 80 MHz / 8 MB, same bootloader bytes as the 6b278f8 image
+that booted. So the file here is good: likely damaged in transfer, or a flasher setting. Sent
+`firmware/dist/golfsense_sticks3_v0.4.0_c4975ea.zip` (merged + 4 parts + SHA256SUMS.txt + FLASH.txt).
+Asked for: the exact error and where it appears, the downloaded file's size and SHA-256.
+3D work paused on the user's stop (3D-2 in progress, uncommitted: `Analyzer::clubTrace`, host print,
+compare_lifecycle trace check; not yet run to the end).
+
 ## Waiting on the user
 1. **Flash and test A–D on the stick.** Merged image `firmware/dist/golfsense_sticks3_v0.4.0_c4975ea_merged.bin`
    (git-ignored; offset 0x0; sha256 5cbe16156a030a58…), sent 2026-12-03. App: reload to get SW cache v7.

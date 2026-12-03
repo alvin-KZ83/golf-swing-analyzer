@@ -6,15 +6,16 @@ and after, compare sections). Not decided by the user: conflict 6 (personal base
 G3.2 brief/STLs to the repo (don't add them).
 
 ## Plan A–D (StickS3 only)
-- [ ] C1. Python reference `sim/swingsim/lifecycle.py`: online `LifecycleCapture` (no address gate:
-  onset > 40 °/s for 60 ms, backtracked to < 15 °/s; finish = 0.35 s under 30 °/s and ±0.15 g
-  after a downswing reversal on the takeaway axis; 1.2 s pause limit before a downswing; 8 s
-  timeout; 1.5 s pre-roll, 0.5 s post-roll; manual windows) and `analyze_window` (the v0.3
-  analyser with a relaxed address: 12 °/s, ±0.12 g, 0.25 s; min backswing 20°, min downswing
-  150 °/s; plus finish, follow-through, total, class, events with confidence/method/reason,
-  metrics with status, clipping by phase). All thresholds unvalidated. Tests:
-  `sim/tests/test_lifecycle.py` (full, practice, waggle, top pause, no address, half motion,
-  walk, two quick swings, timeout, tour clipping).
+- [x] C1. Python reference `sim/swingsim/lifecycle.py` + `sim/tests/test_lifecycle.py` (22 pass;
+  full suite 87; `compare_cpp.py --float --capture` ALL MATCH). Commit `42df18f`. Findings:
+  * the downswing check follows the rate direction during the backswing (roll would hide the
+    reversal) and ignores reversals before 15° of turn (forward press; putter 2°);
+  * a forward press flips v0.3's swing direction (first 0.35 s rule): new analyser flag
+    `sign_from_peak`, default off (p3 unchanged), on in the lifecycle path;
+  * sweep: 0 false swings in 80 non-swing runs (waggle, half motion, tap, walk); 108/108 swings
+    captured, 6 golfers x 3 clubs; tempo max error 0.02 (full), putter 0.19 on one jittered
+    stroke, same as the v0.3 path (not a regression);
+  * the simulator ignores `hitch_at_top_s`: the tests splice a pause in.
 - [ ] C2. C++ twin `firmware/lib/swing_core/lifecycle.{h,cpp}` + host program + vectors +
   `sim/compare_lifecycle.py` (exact match on window bounds, class, events).
 - [ ] A/A′/B/C3/D firmware (StickS3 only): lifecycle capture in imuTask; analysisTask runs

@@ -485,5 +485,6 @@ def analyze_window(rec: ImuRecording, win: Window, acfg: AnalysisConfig, cfg: Li
                events=ev, metrics=m, clip=clip, loss=dict(gaps=len(gaps), lost=int(sum(x[1] for x in gaps))))
     if main is not None:
         out["v03"] = dict(events=main.events, metrics=main.metrics,
-                          quality={k: v for k, v in main.quality.items() if k != "bias_dps"})
+                          quality={k: v for k, v in main.quality.items() if k != "bias_dps"},
+                          frame=main.frame)   # for analysis.club_trace (3D view)
     return out

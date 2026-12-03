@@ -2,7 +2,7 @@
 // Usage: lifecycle_host <vector.txt>  -> a JSON array, one object per captured window.
 // sim/compare_lifecycle.py writes the vectors (same format as sim/export_vectors.py, plus
 // "# lc <putter 0|1>" and "# manual <sample position> <seconds>" lines), builds this program and
-// compares its output with sim/swingsim/lifecycle.py.
+// compares its output with sim/swingsim/lifecycle.py (and the club trace with analysis.club_trace).
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -161,7 +161,19 @@ int main(int argc, char** argv) {
       std::printf("]");
     }
     std::printf("},\"loss\":{\"gaps\":%d,\"lost\":%ld}", rec.gaps, static_cast<long>(rec.lost));
-    std::printf(",\"record\":%s}", jl ? json : "null");
+    std::printf(",\"record\":%s", jl ? json : "null");
+    // club trace for the 3D view (docs/09 step F), swings only, as the stick sends it
+    static ClubTrace trace;
+    if (rec.has_main && isSwingClass(rec.cls) && an.clubTrace(wi, cfg, rec.main, trace)) {
+      std::printf(",\"trace\":{\"t0\":%.17g,\"dt\":%.17g,\"step\":%d,\"n\":%lu,\"q\":[", trace.t0, trace.dt,
+                  trace.step, static_cast<unsigned long>(trace.n));
+      for (size_t j = 0; j < trace.n; ++j)
+        std::printf("%s%d,%d,%d,%d", j ? "," : "", trace.q[j][0], trace.q[j][1], trace.q[j][2], trace.q[j][3]);
+      std::printf("]}");
+    } else {
+      std::printf(",\"trace\":null");
+    }
+    std::printf("}");
     ++count;
   }
   std::printf("]\n");

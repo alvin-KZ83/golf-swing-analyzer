@@ -20,7 +20,7 @@ from pathlib import Path
 
 import numpy as np
 
-from swingsim.analysis import AnalysisConfig
+from swingsim.analysis import AnalysisConfig, SwingResult, club_trace
 from swingsim.config import BMI270_CRT, CLUBS, GOLFERS, MOUNTS, SensorSetup
 from swingsim.imu import simulate_imu
 from swingsim.kinematics import simulate_nonswing, simulate_swing
@@ -40,6 +40,7 @@ KW = dict(sat_reconstruct=True, speed_method="omega", club_lever=True,
 MET_TOL = {"backswing_s": (5e-4, 2e-3), "downswing_s": (5e-4, 2e-3), "tempo_ratio": (2e-3, 1e-2),
            "follow_through_s": (7e-4, 2e-3), "total_s": (7e-4, 2e-3), "backswing_deg": (0.01, 0.1),
            "speed_mph": (0.02, 0.3), "face_deg": (0.02, 0.2), "peak_rate_dps": (1e-3, 0.05)}
+TRACE_TOL = (4e-5, 2e-3)      # quaternion components (int16 step 3e-5; float build drifts)
 EVT_TOL = (7e-4, 2e-3)        # s (one sample is 0.63 ms; the finish search may land one sample apart)
 
 
@@ -106,9 +107,13 @@ def python_windows(rec, club: str, manual):
     acfg = AnalysisConfig.for_mode(CLUBS[club], SETUP.mount, **KW)
     out = []
     for w in capture_stream(rec, cfg, manual=manual):
-        r = analyze_window(window_recording(w, rec), w, acfg, cfg)
+        wrec = window_recording(w, rec)
+        r = analyze_window(wrec, w, acfg, cfg)
+        trace = None
+        if "v03" in r and r["cls"] in ("full_swing", "partial_swing", "putt"):
+            trace = club_trace(wrec, acfg, SwingResult(ok=True, frame=r["v03"]["frame"]))
         out.append(dict(k0=w.k0, n=len(w.k), onset=w.onset, finish=w.finish, end=w.reason,
-                        peak_dps=w.peak_dps, downswing=w.downswing, analysis=r))
+                        peak_dps=w.peak_dps, downswing=w.downswing, analysis=r, trace=trace))
     return out
 
 
@@ -195,6 +200,19 @@ def compare(name, exp, got, col, fs) -> list[str]:
             errs.append(f"{w} record type: {rec['t']} {rec['schema']} {rec['cls']}")
         if swing and abs(rec["tempo"]["ratio"] - a["metrics"]["tempo_ratio"]["v"]) > 0.0051 + (t_f if col else 0):
             errs.append(f"{w} record tempo {rec['tempo']['ratio']}")
+        # the club trace for the 3D view (int16 on the wire)
+        pt, gt = e["trace"], g["trace"]
+        if (pt is None) != (gt is None):
+            errs.append(f"{w} trace: {'none' if pt is None else 'yes'} vs {'none' if gt is None else 'yes'}")
+        elif pt is not None:
+            if (len(pt["q"]), pt["step"]) != (gt["n"], gt["step"]):
+                errs.append(f"{w} trace size: {len(pt['q'])} x {pt['step']} vs {gt['n']} x {gt['step']}")
+            elif abs(pt["t0"] - gt["t0"]) > 1e-9 or abs(pt["dt"] - gt["dt"]) > 1e-12:
+                errs.append(f"{w} trace time: {pt['t0']} {pt['dt']} vs {gt['t0']} {gt['dt']}")
+            else:
+                dq = np.abs(np.array(gt["q"]).reshape(-1, 4) / 32767.0 - pt["q"]).max()
+                if dq > TRACE_TOL[col]:
+                    errs.append(f"{w} trace q: max difference {dq:.2e}")
     return errs
 
 

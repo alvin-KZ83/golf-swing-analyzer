@@ -57,6 +57,29 @@ inline V3 clubToSensor(const double R[3][3], V3 c) {
           R[0][2] * c.x + R[1][2] * c.y + R[2][2] * c.z};
 }
 
+// Rotation matrix -> unit quaternion with w >= 0 (Shepherd's method, as _mat_quat).
+Q matQuat(const double M[3][3]) {
+  const double m00 = M[0][0], m11 = M[1][1], m22 = M[2][2];
+  const double tr = m00 + m11 + m22;
+  Q q;
+  if (tr >= m00 && tr >= m11 && tr >= m22) {
+    const double s = 2.0 * std::sqrt(1.0 + tr);
+    q = {0.25 * s, (M[2][1] - M[1][2]) / s, (M[0][2] - M[2][0]) / s, (M[1][0] - M[0][1]) / s};
+  } else if (m00 >= m11 && m00 >= m22) {
+    const double s = 2.0 * std::sqrt(1.0 + m00 - m11 - m22);
+    q = {(M[2][1] - M[1][2]) / s, 0.25 * s, (M[0][1] + M[1][0]) / s, (M[0][2] + M[2][0]) / s};
+  } else if (m11 >= m22) {
+    const double s = 2.0 * std::sqrt(1.0 + m11 - m00 - m22);
+    q = {(M[0][2] - M[2][0]) / s, (M[0][1] + M[1][0]) / s, 0.25 * s, (M[1][2] + M[2][1]) / s};
+  } else {
+    const double s = 2.0 * std::sqrt(1.0 + m22 - m00 - m11);
+    q = {(M[1][0] - M[0][1]) / s, (M[0][2] + M[2][0]) / s, (M[1][2] + M[2][1]) / s, 0.25 * s};
+  }
+  if (q.w < 0) q = {-q.w, -q.x, -q.y, -q.z};
+  const double nq = std::sqrt(q.w * q.w + q.x * q.x + q.y * q.y + q.z * q.z);
+  return {q.w / nq, q.x / nq, q.y / nq, q.z / nq};
+}
+
 // Largest eigenvector of a symmetric 3x3 matrix (cyclic Jacobi).
 V3 principalAxis(double A[3][3]) {
   double V[3][3] = {{1, 0, 0}, {0, 1, 0}, {0, 0, 1}};
@@ -406,6 +429,9 @@ bool Analyzer::segment(const Input& in, const Config& cfg, size_t s0, size_t s1,
   const size_t i_end = std::min(N, m1 + static_cast<size_t>(0.2 * fs));
   const size_t n = i_end - i0;
   const double* tt = &t_[i0];
+  res.frame_a0 = static_cast<int32_t>(a0);
+  res.frame_a1 = static_cast<int32_t>(a1);
+  res.frame_end = static_cast<int32_t>(i_end);
   for (size_t k = 0; k < n; ++k)
     for (int a = 0; a < 3; ++a)
       wc_[3 * k + a] = w_[3 * (i0 + k) + a] - static_cast<real>(a == 0 ? b.x : a == 1 ? b.y : b.z);
@@ -681,6 +707,64 @@ bool Analyzer::segment(const Input& in, const Config& cfg, size_t s0, size_t s1,
   res.gaps = gaps_in;
   res.still_s = still_s;
   res.confidence = conf;
+  return true;
+}
+
+bool Analyzer::clubTrace(const Input& in, const Config& cfg, const Result& r, ClubTrace& out, double hz,
+                         size_t max_points) const {
+  out.n = 0;
+  if (r.frame_a1 < 0 || r.frame_end <= r.frame_a1 || r.frame_a0 >= r.frame_a1 || max_points == 0) return false;
+  max_points = std::min(max_points, ClubTrace::kMaxPoints);
+  const size_t a0 = static_cast<size_t>(r.frame_a0), a1 = static_cast<size_t>(r.frame_a1);
+  const size_t i_end = std::min(in.n, static_cast<size_t>(r.frame_end));
+  // address: bias and "up", as in segment()
+  V3 b{0, 0, 0}, f0{0, 0, 0};
+  for (size_t k = a0; k < a1; ++k) {
+    b = b + V3{w_[3 * k], w_[3 * k + 1], w_[3 * k + 2]};
+    f0 = f0 + V3{f_[3 * k], f_[3 * k + 1], f_[3 * k + 2]};
+  }
+  b = b * (1.0 / (a1 - a0));
+  f0 = f0 * (1.0 / (a1 - a0));
+  const V3 zA = f0 * (1.0 / norm(f0));
+  const V3 n_face = row(cfg.R_cs, 0);
+  V3 xA = n_face - zA * dot(n_face, zA);
+  xA = xA * (1.0 / norm(xA));
+  const V3 yA = cross(zA, xA);
+  const double W[3][3] = {{xA.x, xA.y, xA.z}, {yA.x, yA.y, yA.z}, {zA.x, zA.y, zA.z}};
+  double C[3][3];  // club -> sensor = R_cs^T
+  for (int i = 0; i < 3; ++i)
+    for (int j = 0; j < 3; ++j) C[i][j] = cfg.R_cs[j][i];
+  const Q qW = matQuat(W), qC = matQuat(C);
+
+  auto K = [&](size_t i) -> int64_t { return in.k ? in.k[i] : static_cast<int64_t>(i); };
+  int64_t step = std::max<int64_t>(1, static_cast<int64_t>(in.fs / hz + 0.5));
+  const int64_t span = K(i_end - 1) - K(a1);
+  while (span / step + 1 > static_cast<int64_t>(max_points)) step *= 2;
+  const size_t n_pts = static_cast<size_t>(span / step + 1);
+
+  const real bx = static_cast<real>(b.x), by = static_cast<real>(b.y), bz = static_cast<real>(b.z);
+  auto WC = [&](size_t i) { return V3{w_[3 * i] - bx, w_[3 * i + 1] - by, w_[3 * i + 2] - bz}; };
+  Q qc{1, 0, 0, 0};
+  size_t i = a1;
+  for (size_t j = 0; j < n_pts; ++j) {
+    const int64_t kt = K(a1) + static_cast<int64_t>(j) * step;
+    while (K(i) < kt) {
+      ++i;
+      const double dt = t_[i] - t_[i - 1];
+      const V3 wm = (WC(i) + WC(i - 1)) * 0.5;
+      qc = qmul(qc, qexp(wm.x, wm.y, wm.z, dt));
+      const double nq = std::sqrt(qc.w * qc.w + qc.x * qc.x + qc.y * qc.y + qc.z * qc.z);
+      qc = {qc.w / nq, qc.x / nq, qc.y / nq, qc.z / nq};
+    }
+    const Q qo = qmul(qmul(qW, qc), qC);
+    const double c[4] = {qo.w, qo.x, qo.y, qo.z};
+    for (int a = 0; a < 4; ++a)
+      out.q[j][a] = static_cast<int16_t>(std::lround(std::max(-1.0, std::min(1.0, c[a])) * 32767.0));
+  }
+  out.n = n_pts;
+  out.step = static_cast<int>(step);
+  out.t0 = t_[a1];
+  out.dt = step / in.fs;
   return true;
 }
 

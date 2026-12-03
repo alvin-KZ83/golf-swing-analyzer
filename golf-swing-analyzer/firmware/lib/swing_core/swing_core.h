@@ -110,6 +110,22 @@ struct Result {
   double still_s = 0;
   Confidence confidence = Confidence::High;
   double bias_dps[3] = {0, 0, 0};
+  // sample indices for Analyzer::clubTrace(): address window a0..a1, integration end
+  int32_t frame_a0 = -1, frame_a1 = -1, frame_end = -1;
+};
+
+// Club orientation for the 3D swing view (docs/09 step F): twin of club_trace() in
+// analysis.py. From the address to the end of an analysed motion, on a grid of `step` samples
+// (a grid point lost in a FIFO gap takes the first sample after it). Orientation only: the
+// hands are not tracked. World frame: Z = up (gravity at address), X = toward the target (the
+// face normal at address, made horizontal), Y = Z x X.
+struct ClubTrace {
+  static constexpr size_t kMaxPoints = 800;
+  double t0 = 0;               // s, the first point (the address), on the input time base
+  double dt = 0;               // s between points (step / fs)
+  int step = 0;                // samples between points
+  size_t n = 0;
+  int16_t q[kMaxPoints][4];    // club -> world quaternion w x y z, scaled by 32767
 };
 
 class Analyzer {
@@ -125,6 +141,12 @@ class Analyzer {
   // from the last still run ending by onset + 0.15 s to the end of the window (a pause at the
   // top stays part of the swing). At most one result.
   size_t analyze(const Input& in, const Config& cfg, Result* out, size_t max_out, long onset = -1);
+
+  // Right after analyze() on the same input: the club trace of the ok result r (cfg: the
+  // same mount and reconstruction setting). hz: points per second; a longer motion gets a
+  // coarser step (doubled until at most max_points fit). False if r has no frame.
+  bool clubTrace(const Input& in, const Config& cfg, const Result& r, ClubTrace& out,
+                 double hz = 200.0, size_t max_points = ClubTrace::kMaxPoints) const;
 
  private:
   void reserve(size_t n);

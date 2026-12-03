@@ -18,11 +18,21 @@ struct View {
   int batt = -1;                 // %, -1 unknown
   uint8_t cap = 0;               // capture: 0 hold still, 1 ready at address, 2 swinging
   uint8_t fb = 0;                // feedback mode: 0 every swing, 1 learning, 2 self-check
+  // StickS3 lifecycle capture (docs/09 §5): no still address needed. cap 0 idle, 1 idle and
+  // still, 2 swinging, 3 manual recording, 4 waiting for a rest after a timeout
+  bool lc = false;
+  int recs = 0;                  // manual recording: seconds left
   // last swing
   bool has = false;
   double ratio = 0, mph = 0, face = 0;  // face: + open
   bool impact = false;
   uint8_t conf = 0;              // 0 high, 1 medium, 2 low
+  bool part = false;             // a partial swing: tempo only, no verdict, not in the statistics
+  // lc: the last motion was not a swing; shown instead of the result until the next swing
+  bool rej = false;
+  char note[24] = "";            // what it was ("Aborted swing")
+  char why1[40] = "";            // why, on up to two lines (the firmware wraps it)
+  char why2[40] = "";
   // verdict (lib/swing_core/feedback.h)
   bool inz = false;
   uint8_t cue = 0;               // swing::Cue

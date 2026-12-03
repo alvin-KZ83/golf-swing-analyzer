@@ -86,6 +86,9 @@ class LifecycleCapture {
 
   // capacity_samples is raised to pre-roll + timeout + post-roll if smaller.
   LifecycleCapture(size_t capacity_samples, const LifecycleConfig& cfg);
+  // New thresholds (e.g. the putter's); keeps the ring if it is big enough, and resets.
+  void configure(const LifecycleConfig& cfg, size_t capacity_samples = 0);
+  const LifecycleConfig& config() const { return cfg_; }
 
   // Push one sample with its index k (k jumps after a FIFO overrun = gap).
   // Returns true when a window is ready; take it before the next push.
@@ -116,7 +119,7 @@ class LifecycleCapture {
   LifecycleConfig cfg_;
   int64_t n_pre_, n_post_, n_onset_, n_fin_, n_pause_, n_timeout_, n_ready_;
   double alpha_;
-  size_t cap_;
+  size_t cap_ = 0;
   std::vector<int16_t> ring_;
   std::vector<int32_t> ringk_;
   std::vector<real> ringw_;    // |w| per sample (deg/s), for the onset backtrack

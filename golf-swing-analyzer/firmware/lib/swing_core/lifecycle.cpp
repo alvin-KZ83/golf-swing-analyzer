@@ -52,7 +52,12 @@ const char* lcClassName(LcClass c) {
 }
 
 // ---------------------------------------------------------------- online capture
-LifecycleCapture::LifecycleCapture(size_t capacity_samples, const LifecycleConfig& cfg) : cfg_(cfg) {
+LifecycleCapture::LifecycleCapture(size_t capacity_samples, const LifecycleConfig& cfg) {
+  configure(cfg, capacity_samples);
+}
+
+void LifecycleCapture::configure(const LifecycleConfig& cfg, size_t capacity_samples) {
+  cfg_ = cfg;
   const LifecycleConfig& c = cfg_;
   n_pre_ = c.samples(c.preroll_s);
   n_post_ = c.samples(c.postroll_s);
@@ -63,10 +68,13 @@ LifecycleCapture::LifecycleCapture(size_t capacity_samples, const LifecycleConfi
   n_ready_ = c.samples(c.ready_s);
   alpha_ = 1.0 / (c.fs * c.dir_tau_s);
   const size_t need = static_cast<size_t>(n_pre_ + n_timeout_ + n_post_ + 16);
-  cap_ = std::max(capacity_samples, need);
-  ring_.assign(cap_ * 6, 0);
-  ringk_.assign(cap_, 0);
-  ringw_.assign(cap_, 0);
+  const size_t cap = std::max({capacity_samples, cap_, need});
+  if (cap != cap_) {  // the ring only grows (no reallocation when switching to the putter)
+    cap_ = cap;
+    ring_.assign(cap_ * 6, 0);
+    ringk_.assign(cap_, 0);
+    ringw_.assign(cap_, 0);
+  }
   reset();
 }
 

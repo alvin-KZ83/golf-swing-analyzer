@@ -129,12 +129,14 @@
 
   function parseScenarios(text) {
     const num = new Set(['putt', 'ble', 'batt', 'cap', 'fb', 'has', 'ratio', 'mph', 'face', 'impact', 'conf', 'inz', 'cue', 'tw',
-      'hits', 'n10', 'setk', 'seth', 'setm', 'sets', 'setfm', 'setfs', 'prompt', 'left', 'feel', 'n', 'nin', 'best', 'rm', 'rs', 'sm', 'ss', 'fm', 'fs']);
+      'hits', 'n10', 'setk', 'seth', 'setm', 'sets', 'setfm', 'setfs', 'prompt', 'left', 'feel', 'n', 'nin', 'best', 'rm', 'rs', 'sm', 'ss', 'fm', 'fs',
+      'lc', 'recs', 'part', 'rej']);
     return text.split(/\r?\n/).filter((l) => l.trim() && !l.startsWith('#')).map((l) => {
       const [name, ...kv] = l.trim().split(/\s+/);
       const v = { name, screen: 'live', club: 'Driver', putt: 0, ble: 0, batt: -1, cap: 0, fb: 0, has: 0, ratio: 0, mph: 0, face: 0,
         impact: 0, conf: 0, inz: 0, cue: 0, tw: 0.4, rec: [], hits: 0, n10: 0, setk: 0, seth: 0, setm: 0, sets: 0, setfm: 0, setfs: 0,
-        prompt: 0, left: 0, feel: -1, n: 0, nin: 0, best: 0, rm: 0, rs: 0, sm: 0, ss: 0, fm: 0, fs: 0, l1: '', l2: '' };
+        prompt: 0, left: 0, feel: -1, n: 0, nin: 0, best: 0, rm: 0, rs: 0, sm: 0, ss: 0, fm: 0, fs: 0, l1: '', l2: '',
+        lc: 0, recs: 0, part: 0, rej: 0, note: '', why1: '', why2: '' };
       for (const p of kv) {
         const i = p.indexOf('='), k = p.slice(0, i), val = p.slice(i + 1).replace(/_/g, ' ');
         if (k === 'rec') v.rec = val.split(',').map(Number);

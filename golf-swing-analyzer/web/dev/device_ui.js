@@ -40,7 +40,7 @@
     g.setTextColor(v.ble ? C.accent : C.dim);
     g.drawString(b, r, 1);
     r -= g.textWidth(b) + 8;
-    g.fillCircle(r - 4, 9, 4, v.cap === 1 ? C.good : v.cap === 2 ? C.warn : C.faint);
+    g.fillCircle(r - 4, 9, 4, v.cap === 1 ? C.good : v.cap === 2 ? C.warn : v.cap === 3 ? C.crit : C.faint);
     g.drawFastHLine(0, 18, 240, C.faint);
   }
 
@@ -141,16 +141,50 @@
   }
 
   function live(g, v) {
+    if (v.lc && v.cap === 3) {  // manual recording (docs/09 §5 B)
+      bar(g, 0, 'Recording');
+      g.setFont('Font7');
+      g.setTextDatum(TC);
+      g.setTextColor(C.ink);
+      g.drawString(`${v.recs}`, 120, 60);
+      g.setFont('Font2');
+      g.setTextColor(C.dim);
+      g.drawString('seconds left', 120, 114);
+      return;
+    }
+    if (v.rej) {  // the last motion was not a swing, and why (docs/09 §5 A)
+      bar(g, 2, 'No swing');
+      g.setFont('Font4');
+      g.setTextDatum(TL);
+      g.setTextColor(C.ink);
+      g.drawString(v.note, 6, 60);
+      g.setFont('Font2');
+      g.setTextColor(C.dim);
+      if (v.why1) g.drawString(v.why1, 6, 92);
+      if (v.why2) g.drawString(v.why2, 6, 110);
+      return;
+    }
     if (!v.has) {
-      bar(g, 0, v.cap === 1 ? 'Ready' : v.cap === 2 ? 'Swinging' : 'Hold still');
+      if (v.lc) bar(g, 0, v.cap === 2 ? 'Swinging' : v.cap === 4 ? 'Hold still' : 'Ready');
+      else bar(g, 0, v.cap === 1 ? 'Ready' : v.cap === 2 ? 'Swinging' : 'Hold still');
       g.setFont('Font4');
       g.setTextDatum(TC);
       g.setTextColor(C.ink);
       g.drawString('GolfSense', 120, 62);
       g.setFont('Font2');
       g.setTextColor(C.dim);
-      g.drawString('Address the ball, hold still 1 s.', 120, 94);
-      g.drawString('Every swing is recorded.', 120, 110);
+      g.drawString(v.lc ? 'Address the ball and swing.' : 'Address the ball, hold still 1 s.', 120, 94);
+      g.drawString(v.lc ? 'A short pause first helps.' : 'Every swing is recorded.', 120, 110);
+      return;
+    }
+    if (v.part) {  // partial swing: no verdict, not in the statistics (docs/09 §5 D)
+      bar(g, 0, 'Partial swing');
+      if (v.fb !== 1) tempo(g, v.ratio);  // learning mode: no per-swing numbers (L1)
+      g.setFont('Font2');
+      g.setTextDatum(TL);
+      g.setTextColor(C.dim);
+      g.drawString('not counted in', 128, 64);
+      g.drawString('zones or session', 128, 82);
       return;
     }
     if (v.prompt) {  // self-check: feel first (L3)

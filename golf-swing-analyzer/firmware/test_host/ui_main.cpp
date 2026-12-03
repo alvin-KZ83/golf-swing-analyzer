@@ -75,6 +75,13 @@ int main(int argc, char** argv) {
       else if (k == "ss") v.ss = d;
       else if (k == "fm") v.fm = d;
       else if (k == "fs") v.fs = d;
+      else if (k == "lc") v.lc = d != 0;
+      else if (k == "recs") v.recs = static_cast<int>(d);
+      else if (k == "part") v.part = d != 0;
+      else if (k == "rej") v.rej = d != 0;
+      else if (k == "note") std::snprintf(v.note, sizeof v.note, "%s", val.c_str());
+      else if (k == "why1") std::snprintf(v.why1, sizeof v.why1, "%s", val.c_str());
+      else if (k == "why2") std::snprintf(v.why2, sizeof v.why2, "%s", val.c_str());
       else if (k == "rec") {
         std::istringstream rs(val);
         std::string item;

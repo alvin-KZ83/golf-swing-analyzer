@@ -25,3 +25,14 @@ calib_done      screen=calib club=Driver ble=1 batt=86 l1=1)_Hold_the_club_verti
 calib_2         screen=calib club=Driver ble=1 batt=86 l1=2)_Lay_the_club_flat, l2=face_pointing_up,_still_2_s...
 error           screen=error club=Driver ble=0 batt=-1 l1=IMU_init_failed: l2=no_ACK_at_0x68
 edge_slow       screen=live club=7-iron ble=0 batt=12 cap=2 has=1 ratio=10.4 mph=99.6 face=-12.3 impact=1 inz=0 cue=2 tw=0.50 rec=5.8,1.2 hits=0 n10=10
+# StickS3 lifecycle capture (docs/09 §5): no still address needed; rejects shown with the reason
+lc_idle         screen=live club=Driver ble=1 batt=86 lc=1 cap=0
+lc_ready        screen=live club=Driver ble=1 batt=86 lc=1 cap=1
+lc_cooldown     screen=live club=Driver ble=1 batt=86 lc=1 cap=4
+lc_recording    screen=live club=Driver ble=1 batt=86 lc=1 cap=3 recs=4
+lc_aborted      screen=live club=Driver ble=1 batt=86 lc=1 cap=1 has=1 rej=1 note=Aborted_swing why1=never_returned_through_address
+lc_handling     screen=live club=7-iron ble=1 batt=86 lc=1 cap=0 rej=1 note=Not_a_swing why1=peak_80_deg/s why2=backswing_12_deg_<_20
+lc_timeout      screen=live club=Driver ble=0 batt=12 lc=1 cap=4 rej=1 note=Timed_out why1=no_finish_within_8_s
+lc_uncertain    screen=live club=Wedge ble=1 batt=86 lc=1 cap=0 has=1 rej=1 note=Unclear_motion why1=timing_out_of_range_(Tb=1.23, why2=Td=0.40);_no_still_moment...
+lc_partial      screen=live club=Driver ble=1 batt=86 lc=1 cap=0 has=1 part=1 ratio=2.71 mph=55 impact=0 inz=0 cue=1
+lc_partial_learn screen=live club=Driver fb=1 ble=1 batt=86 lc=1 has=1 part=1 ratio=2.71

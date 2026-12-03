@@ -54,7 +54,7 @@ void header(M5Canvas& g, const View& v) {
   g.setTextColor(v.ble ? kAccent : kDim);
   g.drawString(b, r, 1);
   r -= g.textWidth(b) + 8;
-  g.fillCircle(r - 4, 9, 4, v.cap == 1 ? kGood : v.cap == 2 ? kWarn : kFaint);
+  g.fillCircle(r - 4, 9, 4, v.cap == 1 ? kGood : v.cap == 2 ? kWarn : v.cap == 3 ? kCrit : kFaint);
   g.drawFastHLine(0, 18, 240, kFaint);
 }
 
@@ -167,16 +167,51 @@ void faceSpread(M5Canvas& g, double mean, double sd, int x, int y) {
 
 void live(M5Canvas& g, const View& v) {
   char s[32], s2[16];
+  if (v.lc && v.cap == 3) {  // manual recording (docs/09 §5 B)
+    bar(g, 0, "Recording");
+    g.setFont(&fonts::Font7);
+    g.setTextDatum(top_center);
+    g.setTextColor(kInk);
+    snprintf(s, sizeof s, "%d", v.recs);
+    g.drawString(s, 120, 60);
+    g.setFont(&fonts::Font2);
+    g.setTextColor(kDim);
+    g.drawString("seconds left", 120, 114);
+    return;
+  }
+  if (v.rej) {  // the last motion was not a swing, and why (docs/09 §5 A)
+    bar(g, 2, "No swing");
+    g.setFont(&fonts::Font4);
+    g.setTextDatum(top_left);
+    g.setTextColor(kInk);
+    g.drawString(v.note, 6, 60);
+    g.setFont(&fonts::Font2);
+    g.setTextColor(kDim);
+    if (v.why1[0]) g.drawString(v.why1, 6, 92);
+    if (v.why2[0]) g.drawString(v.why2, 6, 110);
+    return;
+  }
   if (!v.has) {
-    bar(g, 0, v.cap == 1 ? "Ready" : v.cap == 2 ? "Swinging" : "Hold still");
+    if (v.lc) bar(g, 0, v.cap == 2 ? "Swinging" : v.cap == 4 ? "Hold still" : "Ready");
+    else bar(g, 0, v.cap == 1 ? "Ready" : v.cap == 2 ? "Swinging" : "Hold still");
     g.setFont(&fonts::Font4);
     g.setTextDatum(top_center);
     g.setTextColor(kInk);
     g.drawString("GolfSense", 120, 62);
     g.setFont(&fonts::Font2);
     g.setTextColor(kDim);
-    g.drawString("Address the ball, hold still 1 s.", 120, 94);
-    g.drawString("Every swing is recorded.", 120, 110);
+    g.drawString(v.lc ? "Address the ball and swing." : "Address the ball, hold still 1 s.", 120, 94);
+    g.drawString(v.lc ? "A short pause first helps." : "Every swing is recorded.", 120, 110);
+    return;
+  }
+  if (v.part) {  // partial swing: no verdict, not in the statistics (docs/09 §5 D)
+    bar(g, 0, "Partial swing");
+    if (v.fb != 1) tempo(g, v.ratio);  // learning mode: no per-swing numbers (L1)
+    g.setFont(&fonts::Font2);
+    g.setTextDatum(top_left);
+    g.setTextColor(kDim);
+    g.drawString("not counted in", 128, 64);
+    g.drawString("zones or session", 128, 82);
     return;
   }
   if (v.prompt) {  // self-check: feel first (L3)

@@ -36,6 +36,17 @@ def mount_rotation(roll_deg: float) -> np.ndarray:
     return np.column_stack([x_s, y_s, z_s])
 
 
+def sticks3_axes(a: np.ndarray) -> np.ndarray:
+    """Simulator sensor axes -> M5Stack StickS3 axes (docs/09 §5 A'). M5Stack's IMU X runs
+    along the stick toward the USB end, which the cradle puts toward the grip: where
+    mount_rotation() puts Y. Same mount, sensor frame turned 90 deg about Z (the screen
+    normal): x' = y, y' = -x, z' = z. Works on samples (n x 3) and on a mount matrix (its
+    columns are the sensor axes), and matches the firmware's StickS3 nominal mount
+    (main.cpp buildConfig)."""
+    a = np.asarray(a, dtype=float)
+    return np.column_stack([a[:, 1], -a[:, 0], a[:, 2]])
+
+
 def _nearest(table: dict, odr: float) -> float:
     key = min(table, key=lambda k: abs(np.log(k / odr)))
     return float(table[key])

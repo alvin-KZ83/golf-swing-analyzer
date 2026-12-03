@@ -40,9 +40,10 @@ constexpr double kGyroLsbPerDps = 16.384;
 constexpr double kAccLsbPerG = 2048.0;
 constexpr double kGyroRangeDps = 2000.0;
 constexpr double kAccRangeG = 16.0;
-constexpr size_t kRingSamples = 13600;    // 8.5 s at 1600 Hz
+// lifecycle capture (docs/09 §5): 1.5 s pre-roll + 8 s timeout + 0.5 s post-roll = 16000
+constexpr size_t kRingSamples = 16384;    // 10.2 s at 1600 Hz
 constexpr size_t kMaxWindow = kRingSamples;
-constexpr double kMaxMotionS = 6.0;
+constexpr double kMaxMotionS = 6.0;       // v0.3 SwingCapture only (not used on the StickS3)
 // mount (v0.3: clamp on the shaft directly below the grip, 60 deg roll)
 constexpr double kMountRollDeg = 60.0;
 constexpr double kMountRadialM = 0.013;

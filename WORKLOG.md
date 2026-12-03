@@ -24,10 +24,28 @@ G3.2 brief/STLs to the repo (don't add them).
     optional onset for `analyze` (one motion from the last still run before the onset to the
     window end), default off;
   * p3: rodata identical to the baseline, `.flash.text` +592 B (the default-off branches).
-- [ ] A/A′/B/C3/D firmware (StickS3 only): lifecycle capture in imuTask; analysisTask runs
-  `analyze_window`; schema-2 record (v1 fields kept); `{"t":"reject"}` + "No swing" on the
-  screen; last window always exportable; manual record (`rec <s>` serial, `{"c":"rec"}` BLE);
-  StickS3 default mount (+X toward the grip, M5Stack's axes); ring 11 s.
+- [x] A/A′/B/C3/D firmware (StickS3 only, `GS_P0`). Commit `c4975ea`. Done:
+  * imuTask feeds `LifecycleCapture` (ring 16384 = 10.2 s; new `configure()` for the putter
+    thresholds); loop()/commands send requests (reset, mode, manual arm) as atomics.
+  * analysisTask → `analyzeWindow` → `handleWindow`: schema-2 record for every window;
+    swings (full, partial, putt) stored + `{"t":"swing"}`; others `{"t":"reject"}` (not stored,
+    numbered per power-on) + serial `no swing: <cls> (<reason>)`. Zones/session stats only for
+    full swings and putts. Serial line per window: class, end, analysis ms, stack headroom.
+  * Screen: "No swing" + what + why (2 lines ≤ 30 chars); handling/no-motion rejects don't
+    hide a shown result or interrupt the self-check; "Partial swing"; recording countdown
+    (cap 3); lifecycle idle texts. JS twin + 10 scenarios; D-5 identical (35 scenarios).
+  * Raw: last swing and last reject both kept: `{"c":"raw","id"}`, `{"rid"}`, `{"last":true}`;
+    raw_begin + `kind`, `cls`, `end`, `rid`.
+  * Manual record: BLE `{"c":"rec","s":N}`, serial `rec N` (1–8 s + 1.5 s pre-roll). No key
+    (KEY2 hold is putt mode).
+  * StickS3 default mount: nominal turned 90° about Z (X toward the grip). Sim twin
+    `swingsim.imu.sticks3_axes`; `tests/test_sticks3_mount.py`: uncalibrated tempo max error
+    0.02 (old default 2.6), face p95 1.1° (old 3.2–7.7°).
+  * Analysis task stack 16 kB on the StickS3 (analyzeWindow keeps 8 results on the stack).
+  * p3: builds; behaviour unchanged. Size vs `3249281`: `.flash.text` +1.1 kB, rodata +156 B
+    (the shared ui.cpp's new branches, never reached on p3), `.dram0.data` +112 B (bigger View).
+  * Checks: compare_lifecycle double/float, compare_cpp --float --capture ALL MATCH; pytest
+    94 passed; device.html 7/7.
 - [ ] D app: schema 2 (class, follow-through, total, status "unavailable"), reject messages,
   "Record 5 s" button, zones only for full swings and putts; tests.html check.
 - [ ] Docs 03 (protocol), 08 (guide), 09 (status), firmware README, STATUS; merged image for
@@ -157,4 +175,4 @@ Written up in doc 06 §4. Nothing has been changed for them.
   `alvin-KZ83/golf-swing-analyzer` with write access; this session cloned and pushed to `main`.
 
 ## Last commit
-See `git log -1`; this section is updated with each WORKLOG commit.
+`c4975ea` (StickS3 firmware A–D); see `git log -1` for the WORKLOG commit after it.

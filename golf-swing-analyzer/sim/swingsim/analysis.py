@@ -68,6 +68,8 @@ class SwingResult:
     metrics: dict = field(default_factory=dict)
     quality: dict = field(default_factory=dict)
     traces: dict = field(default_factory=dict)
+    frame: dict = field(default_factory=dict)    # sample indices for club_trace(): address
+                                                 # window a0..a1, integration end i_end
 
 
 # ---------------------------------------------------------------- quaternions
@@ -157,15 +159,8 @@ def _reconstruct_clipped(w: np.ndarray, sat: np.ndarray, t: np.ndarray,
 
 
 # ---------------------------------------------------------------- main
-def analyze(rec: ImuRecording, cfg: AnalysisConfig, keep_traces: bool = False,
-            onset_index: int | None = None) -> list[SwingResult]:
-    """Every motion after a still address gives one result (ok, or the reason it was rejected).
-
-    onset_index (lifecycle windows, StickS3): analyse only the motion that starts at this sample.
-    Its address is the last still run that ends by onset + 0.15 s, and the motion runs to the
-    end of the recording, so a pause at the top stays part of the swing.
-    """
-    fs = rec.fs
+def _rates(rec: ImuRecording, cfg: AnalysisConfig):
+    """Body rate (rad/s, clipped samples rebuilt if enabled), specific force and clip flags."""
     t = rec.t
     w = rec.gyro / rec.gyro_lsb_per_dps * DEG        # rad/s
     f = rec.acc / rec.acc_lsb_per_g * G              # m/s^2
@@ -179,6 +174,19 @@ def analyze(rec: ImuRecording, cfg: AnalysisConfig, keep_traces: bool = False,
         sat_ax = np.abs(rec.gyro) >= g_lim * 0.999
         shaft_axis = int(np.argmax(np.abs(rec.R_cs_nominal.T @ np.array([0.0, 0.0, 1.0]))))
         w, _, g_bad = _reconstruct_clipped(w, sat_ax, t, shaft_axis)
+    return t, w, f, g_sat, g_bad, a_sat, a_sat_ax
+
+
+def analyze(rec: ImuRecording, cfg: AnalysisConfig, keep_traces: bool = False,
+            onset_index: int | None = None) -> list[SwingResult]:
+    """Every motion after a still address gives one result (ok, or the reason it was rejected).
+
+    onset_index (lifecycle windows, StickS3): analyse only the motion that starts at this sample.
+    Its address is the last still run that ends by onset + 0.15 s, and the motion runs to the
+    end of the recording, so a pause at the top stays part of the swing.
+    """
+    fs = rec.fs
+    t, w, f, g_sat, g_bad, a_sat, a_sat_ax = _rates(rec, cfg)
 
     # sensor-frame geometry from the nominal mount
     R_cs = rec.R_cs_nominal
@@ -310,6 +318,7 @@ def _analyze_segment(rec, cfg, t, w, f, g_sat, g_bad, a_sat, s0, s1, m0, m1,
     w_perp = np.linalg.norm(wc - np.outer(roll_rate, s_ax), axis=1) / DEG
 
     res = SwingResult(ok=False)
+    res.frame = dict(a0=int(a0), a1=int(a1), i_end=int(i_end))
     # 4. events
     i_top = int(np.argmax(theta[: m1 - i0]))
     th_top = float(theta[i_top])
@@ -513,3 +522,102 @@ def _top_from_downswing(tt, theta, i_top, i_ret, lo_frac=0.02, hi_frac=0.15):
     idx = i_top + np.arange(lo[0], hi[0] + 1)
     t_first = tt[idx[0]]
     return _onset_fit(tt[idx], th_top - theta[idx], (2, 3), tt[i_top] - 0.15, t_first)
+
+
+# ---------------------------------------------------------------- club trace (3D view)
+TRACE_HZ = 200.0       # points per second
+TRACE_MAX = 800        # longer motions get a coarser step (doubled until they fit)
+
+
+def _mat_quat(M: np.ndarray):
+    """Rotation matrix -> unit quaternion (w, x, y, z) with w >= 0 (Shepherd's method)."""
+    m00, m11, m22 = float(M[0, 0]), float(M[1, 1]), float(M[2, 2])
+    tr = m00 + m11 + m22
+    if tr >= m00 and tr >= m11 and tr >= m22:
+        s = 2.0 * (1.0 + tr) ** 0.5
+        q = (0.25 * s, (M[2, 1] - M[1, 2]) / s, (M[0, 2] - M[2, 0]) / s, (M[1, 0] - M[0, 1]) / s)
+    elif m00 >= m11 and m00 >= m22:
+        s = 2.0 * (1.0 + m00 - m11 - m22) ** 0.5
+        q = ((M[2, 1] - M[1, 2]) / s, 0.25 * s, (M[0, 1] + M[1, 0]) / s, (M[0, 2] + M[2, 0]) / s)
+    elif m11 >= m22:
+        s = 2.0 * (1.0 + m11 - m00 - m22) ** 0.5
+        q = ((M[0, 2] - M[2, 0]) / s, (M[0, 1] + M[1, 0]) / s, 0.25 * s, (M[1, 2] + M[2, 1]) / s)
+    else:
+        s = 2.0 * (1.0 + m22 - m00 - m11) ** 0.5
+        q = ((M[1, 0] - M[0, 1]) / s, (M[0, 2] + M[2, 0]) / s, (M[1, 2] + M[2, 1]) / s, 0.25 * s)
+    q = tuple(float(c) for c in q)
+    if q[0] < 0:
+        q = tuple(-c for c in q)
+    nq = (q[0] ** 2 + q[1] ** 2 + q[2] ** 2 + q[3] ** 2) ** 0.5
+    return tuple(c / nq for c in q)
+
+
+def club_trace(rec: ImuRecording, cfg: AnalysisConfig, res: SwingResult,
+               hz: float = TRACE_HZ, max_points: int = TRACE_MAX) -> dict | None:
+    """Club orientation from the address to the end of an analysed motion (docs/09 step F).
+
+    Orientation only: the hands are not tracked, so a view built from it turns the club about
+    fixed hands (brief §9.3 tier 2). World frame: Z = up (gravity at address), X = toward the
+    target (the face normal at address, made horizontal), Y = Z x X.
+    Points are on a grid of `step` samples from the address (k[a1] + j * step); a grid point
+    lost in a FIFO gap takes the first sample after it.
+    Returns dict(t0, dt, step, idx (sample indices), q (n, 4) club -> world), or None.
+    """
+    fr = res.frame
+    if not fr:
+        return None
+    a0, a1, i_end = fr["a0"], fr["a1"], fr["i_end"]
+    t, w, f, *_ = _rates(rec, cfg)
+    b = w[a0:a1].mean(axis=0)
+    f0 = f[a0:a1].mean(axis=0)
+    zA = f0 / np.linalg.norm(f0)
+    R_cs = rec.R_cs_nominal
+    n_face = R_cs.T @ np.array([1.0, 0.0, 0.0])
+    xA = n_face - (n_face @ zA) * zA
+    xA = xA / np.linalg.norm(xA)
+    yA = np.cross(zA, xA)
+    qW = _mat_quat(np.array([xA, yA, zA]))        # address sensor frame -> world
+    qC = _mat_quat(R_cs.T)                          # club frame -> sensor frame
+
+    k = rec.k
+    step = max(1, int(rec.fs / hz + 0.5))
+    span = int(k[i_end - 1] - k[a1])
+    while span // step + 1 > max_points:
+        step *= 2
+    n_pts = span // step + 1
+    picks = np.empty(n_pts, dtype=int)
+    i = a1
+    for j in range(n_pts):
+        kt = k[a1] + j * step
+        while k[i] < kt:
+            i += 1
+        picks[j] = i
+
+    q_out = np.empty((n_pts, 4))
+    wc = w[a1:picks[-1] + 1] - b
+    tt = t[a1:picks[-1] + 1]
+    qc = (1.0, 0.0, 0.0, 0.0)
+    j = 0
+    for kk in range(len(tt)):
+        if kk > 0:
+            dt = tt[kk] - tt[kk - 1]
+            wm = 0.5 * (wc[kk] + wc[kk - 1])
+            qc = _qmul(qc, _qexp(wm[0], wm[1], wm[2], dt))
+            nq = (qc[0] ** 2 + qc[1] ** 2 + qc[2] ** 2 + qc[3] ** 2) ** 0.5
+            qc = (qc[0] / nq, qc[1] / nq, qc[2] / nq, qc[3] / nq)
+        while j < n_pts and picks[j] == a1 + kk:
+            q_out[j] = _qmul(_qmul(qW, qc), qC)
+            j += 1
+    return dict(t0=float(t[a1]), dt=step / rec.fs, step=step, idx=picks, q=q_out)
+
+
+def trace_bytes(q: np.ndarray) -> bytes:
+    """Trace quaternions as the stick sends them: int16 little endian, w x y z, scale 32767."""
+    return np.clip(np.round(np.asarray(q) * 32767.0), -32767, 32767).astype("<i2").tobytes()
+
+
+def trace_message(swing_id: int, tr: dict) -> dict:
+    """The {"t":"trace"} message (docs/03 §5.2): base64 of trace_bytes()."""
+    import base64
+    return dict(t="trace", id=int(swing_id), t0=round(tr["t0"], 4), dt=round(tr["dt"], 6),
+                n=len(tr["q"]), q=base64.b64encode(trace_bytes(tr["q"])).decode("ascii"))

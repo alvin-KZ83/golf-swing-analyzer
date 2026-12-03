@@ -1,10 +1,30 @@
 # Work log: the hand-off file (rules in CLAUDE.md)
 
-Updated: 2026-12-03, cloud session. **Current task: review the project against the user's G3.2 brief
-and their G3.2 mount** (done: `golf-swing-analyzer/docs/09_g32_review.md`). Waiting on the user:
-step 0 (serial log of real swings), go-ahead for steps A–D in doc 09 §5 (and for step C whether
-`p3` shares it), conflicts 6–8, and whether to add the G3.2 brief and STLs to the (public) repo.
-The brief and STLs exist only as uploads in this session; doc 09 §3 records the mount's numbers.
+Updated: 2026-12-03, cloud session. **Current task: steps A–D of docs/09 §5, StickS3 only** (the user's
+go-ahead, 2026-12-03). The `p3` build must keep its behaviour (check: build `-e p3` at `3249281`
+and after, compare sections). Not decided by the user: conflict 6 (personal baseline), adding the
+G3.2 brief/STLs to the repo (don't add them).
+
+## Plan A–D (StickS3 only)
+- [ ] C1. Python reference `sim/swingsim/lifecycle.py`: online `LifecycleCapture` (no address gate:
+  onset > 40 °/s for 60 ms, backtracked to < 15 °/s; finish = 0.35 s under 30 °/s and ±0.15 g
+  after a downswing reversal on the takeaway axis; 1.2 s pause limit before a downswing; 8 s
+  timeout; 1.5 s pre-roll, 0.5 s post-roll; manual windows) and `analyze_window` (the v0.3
+  analyser with a relaxed address: 12 °/s, ±0.12 g, 0.25 s; min backswing 20°, min downswing
+  150 °/s; plus finish, follow-through, total, class, events with confidence/method/reason,
+  metrics with status, clipping by phase). All thresholds unvalidated. Tests:
+  `sim/tests/test_lifecycle.py` (full, practice, waggle, top pause, no address, half motion,
+  walk, two quick swings, timeout, tour clipping).
+- [ ] C2. C++ twin `firmware/lib/swing_core/lifecycle.{h,cpp}` + host program + vectors +
+  `sim/compare_lifecycle.py` (exact match on window bounds, class, events).
+- [ ] A/A′/B/C3/D firmware (StickS3 only): lifecycle capture in imuTask; analysisTask runs
+  `analyze_window`; schema-2 record (v1 fields kept); `{"t":"reject"}` + "No swing" on the
+  screen; last window always exportable; manual record (`rec <s>` serial, `{"c":"rec"}` BLE);
+  StickS3 default mount (+X toward the grip, M5Stack's axes); ring 11 s.
+- [ ] D app: schema 2 (class, follow-through, total, status "unavailable"), reject messages,
+  "Record 5 s" button, zones only for full swings and putts; tests.html check.
+- [ ] Docs 03 (protocol), 08 (guide), 09 (status), firmware README, STATUS; merged image for
+  the user.
 
 ## First hardware feedback (2026-12-03)
 * The user flashed and is testing. Reports: "no data is showing" after Ready, and the BLE

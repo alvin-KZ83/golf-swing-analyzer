@@ -11,6 +11,10 @@ to close when laid out (clamp concept open: the user's decision).
   benchmark for the existing StickS3 / BMI270, and applies to **Parts 1 and 2 only**. Part 3
   stays our own device. The brief comes first; the Part 3 study of a lighter clamp close to the
   shaft is paused. If the scope is unclear, ask the user.
+* **G3.2 review (2026-12-03): `docs/09_g32_review.md`.** The user's G3.2 brief against the project
+  (main gap: capture/segmentation too strict and silent; proposed lifecycle detector), the user's
+  G3.2 mount (stick on 2 M2 screws only; 15/16 mm bore needs a liner; ~38–40 g with the stick [A]),
+  conflicts 6–8, and the proposed order of work.
 * **StickS3 shaft cradle (2026-12-02): `docs/07_sticks3_cradle.md` v0.1**, model
   `sim/sticks3_cradle.py`, STLs in `sim/out/cad/sticks3_cradle*.stl`. Snap-in tray on a lined
   V-groove, two zip ties, roll arrow; 32.7 g with the stick. Not yet printed. M5Stack's IMU

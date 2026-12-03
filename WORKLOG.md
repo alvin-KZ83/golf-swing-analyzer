@@ -1,8 +1,10 @@
 # Work log: the hand-off file (rules in CLAUDE.md)
 
-Updated: 2026-12-03, cloud session. **The StickS3 has arrived.** Current task: prepare the user to
-install Parts 1 and 2 (done: `docs/08_bringup.md`, `sim/bench_capture.py`, merged firmware image
-sent in chat) and answer the Koei clamp question (below). Next: the user's first hardware results.
+Updated: 2026-12-03, cloud session. **Current task: review the project against the user's G3.2 brief
+and their G3.2 mount** (done: `golf-swing-analyzer/docs/09_g32_review.md`). Waiting on the user:
+step 0 (serial log of real swings), go-ahead for steps A–D in doc 09 §5 (and for step C whether
+`p3` shares it), conflicts 6–8, and whether to add the G3.2 brief and STLs to the (public) repo.
+The brief and STLs exist only as uploads in this session; doc 09 §3 records the mount's numbers.
 
 ## First hardware feedback (2026-12-03)
 * The user flashed and is testing. Reports: "no data is showing" after Ready, and the BLE

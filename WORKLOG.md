@@ -11,9 +11,12 @@ Design: after each swing the stick sends `{"t":"trace","id","hz","t0","n","q"}`:
 quaternions (world: X = target from the face at address, Z = up, from gravity at address), int16
 LE, base64, from the address to the window end, 200 Hz, ≤ 800 points (~6.5 kB). Computed from
 the analyser's reconstructed rates and bias (`Analyzer::clubTrace`, run right after `analyze`).
-- [ ] 3D-1 Python reference `club_trace()` + tests (vs the simulator's true orientation).
-- [ ] 3D-2 C++ twin + `compare_lifecycle.py` check (double, float).
-- [ ] 3D-3 Firmware (StickS3): send the trace after each swing record; builds; `p3` unchanged.
+- [x] 3D-1 Python reference `club_trace()` + `sim/tests/test_club_trace.py` (12; shaft within 2–3° of
+  the true club up to scratch speed; long-drive speeds clip the gyro: 8–12°). Commit `0d5fa78`.
+- [x] 3D-2 C++ `Analyzer::clubTrace` + `compare_lifecycle.py` trace check: ALL MATCH double and float
+  (16 swing windows, ≤ 642 points, float |dq| ≤ 1.5e-5). Commit `b604bcd`.
+- [x] 3D-3 Firmware (StickS3): `{"t":"trace","id","t0","dt","n","q"}` after each swing record
+  (base64 checked vs Python); sticks3 958.8 kB / 57.7 kB RAM; `p3` unchanged. Commit `850d662`.
 - [ ] 3D-4 App: "Swing in 3D" card under the verdict card; head path by phase, club at a
   scrubbed moment, face marker, ground + target line, face-on / down-the-line / top, drag, replay;
   stored with the swing; demo session 8 gets simulated traces; tests.

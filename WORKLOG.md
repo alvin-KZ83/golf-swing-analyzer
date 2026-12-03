@@ -46,8 +46,11 @@ G3.2 brief/STLs to the repo (don't add them).
     (the shared ui.cpp's new branches, never reached on p3), `.dram0.data` +112 B (bigger View).
   * Checks: compare_lifecycle double/float, compare_cpp --float --capture ALL MATCH; pytest
     94 passed; device.html 7/7.
-- [ ] D app: schema 2 (class, follow-through, total, status "unavailable"), reject messages,
-  "Record 5 s" button, zones only for full swings and putts; tests.html check.
+- [x] D app. Commit `1bedb02`. Rejects (`{"t":"reject"}`) logged, kept in memory, shown as
+  "No swing: <what>" + reason with the sensor's rule; partial swings recorded/listed but not
+  judged or counted; follow-through on the Now view; CSV + class, follow_s, total_s; Setup >
+  Data: "Record 5 s", "Raw data of last motion"; reject raw files `reject_<n>`. tests.html
+  15/15 (new: schema-2 flow, reject raw export). SW cache v7.
 - [ ] Docs 03 (protocol), 08 (guide), 09 (status), firmware README, STATUS; merged image for
   the user.
 
@@ -175,4 +178,4 @@ Written up in doc 06 §4. Nothing has been changed for them.
   `alvin-KZ83/golf-swing-analyzer` with write access; this session cloned and pushed to `main`.
 
 ## Last commit
-`c4975ea` (StickS3 firmware A–D); see `git log -1` for the WORKLOG commit after it.
+`1bedb02` (app A–D), `c4975ea` (StickS3 firmware A–D); see `git log -1` for the WORKLOG commit after it.

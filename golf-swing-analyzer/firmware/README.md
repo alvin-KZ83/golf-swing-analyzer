@@ -37,6 +37,13 @@ Board differences live in `src/board.h` (`board_sticks3.cpp`, `board_p3.cpp`),
   manual recording; the StickS3 default mount (IMU X along the shaft). Thresholds are G3.2's
   proposals (`lc-0.1`), to be tuned on real traces. `p3` keeps the v0.3 still-address capture
   and its behaviour (its code grew 1.4 kB: the shared screen code has the new branches).
+* **On the stick (2026-12-03): it ran, and reset after each swing.** Cause: the onset fits'
+  `pow()` on doubles (no double FPU) pushed the analysis past the 5 s task watchdog. Fixed
+  (`39f8089`): multiplications; StickS3 analysis task at idle priority; boot log and `hello` give
+  the reset reason (`rst`). Waiting for the user's test.
+* **3D view (2026-12-03, StickS3, docs/09 step F):** after each swing record the stick sends the
+  club's orientation trace (`{"t":"trace"}`, docs/03 §5.2; `Analyzer::clubTrace`, checked against
+  Python by `sim/compare_lifecycle.py`). The app draws it under the swing result.
 
 ## Build and flash
 First time with a StickS3: follow [docs/08_bringup.md](../docs/08_bringup.md) (flashing from Chrome
@@ -124,7 +131,7 @@ The `status` message also carries `i2c_err`, `junk`, `fifo_hwm`, `poll_max_ms`, 
 | 2 | FIFO burst reads of up to 2 KB over `M5.In_I2C.readRegister`, and the partial-frame carry-over | HW-3; if reads are limited, read in chunks |
 | 3 | `odr_meas` in the status message ≈ 1600 ± 27 Hz; `bench 1600 30` with BLE connected: loss < 1 %, `i2c_err` and `junk` 0 (`raw_report.py bench`) | SR-4 calibration working; Gate A |
 | 4 | Sensor axes vs the case (HW-1); mount calibration removes the need to know them | Nominal mount assumes Y = shaft, but M5Stack's diagram puts X along the stick (docs/07 §4): calibrate each club (SR-9) before trusting any metric, tempo included (simulation: tempo p95 ±2.6 uncalibrated, ±0.02 calibrated) |
-| 5 | Analysis time per swing in the serial log (SR-6, ≤ 200 ms) | Float FPU on the ESP32-S3 |
+| 5 | Analysis time per swing in the serial log (SR-6, ≤ 200 ms) | The FPU is single precision; much of the analysis is double (software). A reset after each swing was the task watchdog (fixed in `39f8089`); `hello`'s `rst` and the boot log say why the stick last restarted |
 | 6 | Speed lever against a launch monitor (FR-11, the app has a panel) and the impact thresholds (HW-7) | Simulator values [A] |
 
 Deferred: gyro CRT self-calibration (SR-3) needs the Bosch SensorAPI download

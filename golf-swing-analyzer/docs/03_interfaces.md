@@ -18,6 +18,10 @@ and a raw export of the last rejected motion. `proto` stays 1: these are new mes
 fields only, and every schema-1 field is kept. The `p3` build is unchanged (schema 1, no
 `reject`).
 
+**3D view (2026-12-03, [09 §5](09_g32_review.md) step F).** After each swing record the StickS3
+also sends the club's orientation trace (`trace`, §5.2), which the app draws as "Swing in 3D".
+`hello` gains `rst` (why the stick last restarted). Still `proto` 1.
+
 ## 1. GATT layout
 
 | Item | UUID | Properties |
@@ -48,9 +52,10 @@ the message is dropped. Metrics are re-sent on request (`sync`).
 
 | `t` | When | Content |
 |-----|------|---------|
-| `hello` | On connect | `fw`, `proto`, `imu`, `odr`, `name`, `mount` |
+| `hello` | On connect | `fw`, `proto`, `imu`, `odr`, `name`, `mount`; [StickS3] `rst`: why the chip last started (`power_on`, `software`, `panic`, `int_wdt`, `task_wdt`, `wdt`, `deep_sleep`, `brownout`, `other`) |
 | `status` | On change / request | `state` (`idle`/`address`/`swing`/`calib`; StickS3: `idle`/`ready`/`swing`/`rec`/`cooldown`/`calib`, §6), `club`, `mode`, `hand`, `batt` (%), `odr_meas` (Hz), `mount_cal` (bool for the current club), `n_swings` (this session), `skipped` (FIFO frames lost), `last_id`, `lever` (speed-model lever in use, m); [Part 2] `fb` (`every`/`learning`/`self`), `zone` (`auto`/`fixed`), `tw`, `fw` (current zone half-widths of this club); [P0, StickS3 only] `i2c_err` (failed IMU reads and writes), `junk` (FIFO bytes stepped over to resync: lost samples that leave no gap), `fifo_hwm` (highest FIFO fill, bytes), `poll_max_ms` (longest gap between FIFO polls), `win_drop` (swing windows dropped while the analysis was busy), `cfg_ok` (register readback matches), `imu_init` (INTERNAL_STATUS bits 3–0), `bench` (a bench run is active). Counters run since boot; `fifo_hwm` and `poll_max_ms` since boot or the last bench run |
 | `swing` | After each detected swing | Swing record: schema 1 (§5), StickS3 schema 2 (§5.1) |
+| `trace` | [StickS3] Right after each `swing` (schema 2), same `id` | The club's orientation from the address to the end of the window, for the 3D view (§5.2). Not stored on the device, so synced history has none |
 | `reject` | [StickS3] After each captured motion that was not a swing | Schema-2 record without the schema-1 fields (§5.1): what it was (`cls`) and why (`cls_reason`). Not stored on the device; `id` counts rejects since power-on |
 | `feel` | [Part 2] The golfer answered the self-check question on the device | `id` (swing), `feel` (`good`/`off`), `match` (bool: feel agreed with the verdict) |
 | `cal` | Calibration progress | `step`, `ok`, `msg` |
@@ -192,6 +197,29 @@ schema-1 metrics, and is not stored. Records are at most ~1.5 kB.
 | `loss` | FIFO gaps in the window and the samples lost |
 | `zone` | As schema 1, for `full_swing` and `putt` only: partial swings get no verdict and stay out of the zones and statistics, on the device and in the app |
 
+### 5.2 Club trace (StickS3, 3D view)
+
+```json
+{"t":"trace","id":42,"t0":1.0967,"dt":0.005,"n":396,"q":"<base64>"}
+```
+
+| Field | Meaning |
+|-------|---------|
+| `id` | The swing record it belongs to |
+| `t0` | Time of the first point (the address), seconds from the window's first sample: the same time base as the record's `ev` |
+| `dt` | Seconds between points: 8 samples (200 Hz at 1600 Hz); doubled until the trace fits 800 points. A point lost in a FIFO gap repeats the first sample after it |
+| `n` | Points (≤ 800; ~650 for a full swing) |
+| `q` | Base64 of `n` × 4 int16, little endian: the club → world quaternion `w x y z` × 32767 |
+
+World frame: Z up (gravity at address), X toward the target (the face normal at address, made
+level), Y = Z × X. Club frame: x = face normal, z = shaft toward the butt. So the shaft is
+R(q)·(0,0,1) and the clubhead sits at −L·R(q)·(0,0,1) from the hands. **Orientation only**: the
+hands are not tracked (the accelerometer clips and position cannot be integrated), so the app
+turns the club about still hands (brief §9.3 tier 2). Source: `Analyzer::clubTrace` (C++), twin of
+`analysis.club_trace` (Python), checked by `sim/compare_lifecycle.py`. Simulated swings: shaft
+within 2–3° of the true club up to scratch speed; long-drive speeds clip the gyro (8–12°).
+A full message is ≤ 8.6 kB.
+
 ## 6. Device states and buttons (StickS3)
 
 | Input | Action |
@@ -235,7 +263,8 @@ tests of Gates A, B and D (docs/06_benchmark.md §5); not used by the app.
 | `regs` | The last register readback (at boot and around each bench run) |
 
 Every captured window also prints its record (as sent over BLE), `no swing: <cls> (<reason>)`
-for rejects, and `window <cls>, end <end>, analysis <ms> ms …, <n> samples, stack free <bytes>`.
+for rejects, `trace: <n> points every <ms> ms` after a swing, and `window <cls>, end <end>,
+analysis <ms> ms …, <n> samples, stack free <bytes>`. At boot: `reset reason: <rst>` (as `hello`).
 
 Dump (`firmware/src/bench_dump.h`; parsed by `sim/raw_report.py`):
 

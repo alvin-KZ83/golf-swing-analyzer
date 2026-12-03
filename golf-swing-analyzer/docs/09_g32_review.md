@@ -152,6 +152,25 @@ Not done, by choice or waiting on the user:
 * Conflicts 2–6 are still open; nothing in A–D decides them (speed stays `estimated`, face
   `experimental` in the schema-2 status fields).
 
+**Step F, 3D view (2026-12-03, the user's request: "the 3d view of the swing … below the current
+swing tempo analysis section").** Done for the StickS3 and the app, checked on the PC; not yet run
+on the stick:
+* `analysis.club_trace` / `Analyzer::clubTrace`: the club → world orientation from the address,
+  200 Hz, ≤ 800 points; sent as `{"t":"trace"}` after each swing (docs/03 §5.2).
+  `sim/tests/test_club_trace.py` (12): shaft within 2–3° of the true club up to scratch speed;
+  `sim/compare_lifecycle.py` checks C++ against Python (ALL MATCH, double and float).
+* App: "Swing in 3D" card under the swing result on the Now tab (`web/swing3d.js`, canvas, no
+  library): head path by phase, the club and where the face points at a chosen moment, Replay,
+  Face-on / Down the line / Overhead, drag to turn. It says it is orientation only (still hands).
+  Demo mode uses simulated traces (`sim/export_demo_traces.py`). `web/dev/tests.html` 3D-1, 3D-2.
+
+**Bring-up fix (2026-12-03): the stick reset after each swing.** The onset fits called `pow()` on
+doubles ~10^6 times per swing; with no double FPU the analysis could pass the 5 s task watchdog,
+which resets the chip. Now multiplications (results unchanged: both equivalence checks pass); the
+StickS3 analysis task runs at idle priority; `hello` and the boot log give the reset reason.
+Still open: the analysis does most of its maths in double (software), so it is slower than SR-6's
+200 ms on the stick. The serial `analysis … ms` line will show by how much.
+
 Found while building it (each is in the code and its tests):
 * **Downswing check:** it follows the rate direction during the backswing (the roll would hide
   the reversal) and ignores reversals before 15° of turn (a forward press; putter 2°).

@@ -1,7 +1,7 @@
 """Reader for the Experiment step 1 recordings (docs/10_experiment.md).
 
-The StickS3 experiment build (firmware env ``sticks3_exp``) records every sensor it has into one
-``.gsx`` file per swing; the format is defined in ``firmware/src/exp/exp_format.h``:
+The StickS3 firmware in Experiment mode (env ``sticks3``; until 2026-12-04 env ``sticks3_exp``)
+records every sensor it has into one ``.gsx`` file per swing; the format is defined in ``firmware/src/exp/exp_format.h``:
 
     "GSX1", then sections: tag (4 ASCII bytes) | u32 length (LE) | payload
     META  JSON: sensor settings, scale factors, counts, names of the codes below

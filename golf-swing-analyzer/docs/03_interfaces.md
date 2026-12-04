@@ -226,8 +226,9 @@ A full message is ≤ 8.6 kB.
 |-------|--------|
 | KEY1 (front) short press | Next club (driver → 7-iron → wedge → putter) |
 | KEY1 long press (1 s) | Start mount calibration (on-screen instructions for poses 1 and 2) |
-| KEY2 (side) short press | Toggle the screen between the last swing and the session average |
+| KEY2 (side) short press | Toggle the screen between the last swing and the session average. [StickS3] Acts 0.5 s after the press, once no second press followed (a double press switches the mode, §6.1) |
 | KEY2 long press | Toggle full / putt mode |
+| [StickS3] KEY2 double press (two presses within 0.5 s) | Switch to the **Experiment mode** (§6.1) |
 | [Part 2] While "How did it feel?" is shown (self-check mode, up to 8 s) | KEY1 = good, KEY2 = off (short presses only; club and screen keys resume afterwards) |
 
 Screens (docs/04 §5.1, pixel-exact mock in `web/dev/device.html`):
@@ -251,6 +252,27 @@ StickS3 lifecycle capture ([09 §5](09_g32_review.md)):
 * `status.state`: `idle` (moving, nothing captured), `ready` (still), `swing`, `rec`,
   `cooldown` (after a timeout), `calib`.
 
+### 6.1 Two modes in one firmware (StickS3)
+Since 2026-12-04 the StickS3 firmware (env `sticks3`) has two modes; the user asked to switch
+them with the side key (KEY2, the larger key on the side opposite the power key):
+
+| Mode | What it is | Keys |
+|------|------------|------|
+| **Swing** (default) | The GolfSense app: lifecycle capture, analysis, BLE to the web app (this document) | §6 above |
+| **Experiment** | The raw recorder of Experiment step 1 ([10](10_experiment.md)): KEY1 → red, red, green → one swing → KEY1; every sensor to flash; download over USB with `web/experiment.html`. No BLE, no analysis | KEY1 record / stop |
+
+* **KEY2 pressed twice** (within 0.5 s) switches to the other mode: the stick shows
+  "Experiment mode" or "Swing mode" / "Starting..." and restarts in it (about 2 s). In
+  Experiment mode only while idle (not during the countdown, a recording or saving).
+* The mode is kept in NVS (namespace `gsmode`), so the stick starts in the last mode. At power-on
+  it shows "Swing mode / Starting..." until the first screen, or the recorder's own screens.
+* Each mode starts from a clean restart, so it sets up the hardware (BLE, microphone, buffers) as
+  it did as a firmware of its own (`app_mode.h`). The BLE link drops at the switch; the swing
+  session statistics (per power-on) start again; the swing log, settings and recordings stay.
+* Both modes share the flash file system (`partitions_sticks3.csv`: 2 MB program, about 6 MB
+  LittleFS): the swing log (`/swings.jsonl`, at most about 1 MB) and the recordings (`/rNNNN.gsx`).
+* USB serial: `mode experiment` / `mode swing` switch as the double press does.
+
 ## 7. USB serial (StickS3, P0 bench runs)
 
 Line commands on the USB serial port (USB CDC; any terminal, lines end in `\n`). For bench
@@ -261,6 +283,11 @@ tests of Gates A, B and D (docs/06_benchmark.md §5); not used by the app.
 | `bench <hz> <seconds>` | Bench run at 200, 400, 800 or 1600 Hz for 1–60 s. Swing capture pauses; the raw frames and one record per FIFO poll go to PSRAM; then 1600 Hz is restored and the run is dumped (below). Refused during mount calibration or another run |
 | `rec <seconds>` | [StickS3] Manual recording, as `{"c":"rec"}`: 1–8 s plus the 1.5 s pre-roll |
 | `regs` | The last register readback (at boot and around each bench run) |
+| `mode experiment` | [StickS3] Switch to the Experiment mode (§6.1; restarts) |
+| `exp …` | [StickS3] The download page's commands: answered with `{"t":"exp_mode","mode":"swing","msg":…}`, because the recordings are served in Experiment mode ([10 §4](10_experiment.md)) |
+
+These are the Swing mode's commands; the Experiment mode has its own (`exp info|ls|get|rm|time|mic|cd`,
+`regs`, `mode swing`; [10 §4](10_experiment.md)).
 
 Every captured window also prints its record (as sent over BLE), `no swing: <cls> (<reason>)`
 for rejects, `trace: <n> points every <ms> ms` after a swing, and `window <cls>, end <end>,

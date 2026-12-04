@@ -1,9 +1,32 @@
 # Work log: the hand-off file (rules in CLAUDE.md)
 
-Updated: 2026-12-04 (E1-6 and preliminary step 2 lc-0.2 done; waiting on the user's range session), cloud session. **Current task: Experiment step 1, the raw-recording
-experiment (the user's restart, 2026-12-03/04).** The user's words: "I asked you to do too many
-things at a very early stage … restart (do not remove everything we've done, use them as context)
-and redefine the steps of my experiment":
+Updated: 2026-12-04 (M: one StickS3 firmware with both modes, done and sent; waiting on the user), cloud session.
+**Current task (the user, 2026-12-04): "combine both the swing and the experiment into one app that
+I can change to using the side button on the s3, so not the main blue button but the larger side
+button opposite the power button"** (= KEY2 / BtnB, G12; StickS3 only, Parts 1–2; p3 unchanged).
+
+## Plan M (two modes in one StickS3 firmware)
+Design: the mode (Swing / Experiment) is kept in NVS (`gsmode`); a **double press of KEY2** saves
+the other mode and restarts into it (~2 s), so each mode starts BLE / mic / buffers its own way, as
+tested. KEY2 single press (session screen, self-check "off") now acts 0.5 s after the press; KEY2
+hold (putt) unchanged. Env `sticks3` gets the recorder's partition table (2 MB app, 6 MB LittleFS:
+recordings survive flashing over the experiment bin; the swing log is formatted once if coming from
+the old layout); env `sticks3_exp` goes. Swing mode answers `exp …` serial commands with
+`{"t":"exp_mode"}` so the download page can say "switch to Experiment mode".
+- [x] M1–M3 `44b9bf6`: `src/double_click.h` (+ `test_host/keys_test.cpp`), `src/app_mode.h/.cpp`
+  (NVS `gsmode`; Arduino setup/loop; `splash`; `switchTo` restarts), main.cpp → `swingSetup/swingLoop`
+  (p3 keeps `setup/loop`: p3 code bytes identical to before, checked by objcopy of `.flash.text`),
+  exp_main.cpp → `experimentSetup/experimentLoop` (fw `0.4.0-exp2`, `exp_info.mode`), KEY2 double in
+  both, serial `mode swing|experiment`, Swing mode answers `exp …` with `exp_mode`; download page +
+  e2e (Swing-mode notice). sticks3 1,019,573 B flash / 62,252 B RAM. Not run on hardware.
+- [x] M4 Docs (03 §6–6.1–7, 10 §1–3/§5/§7/§12, firmware README, STATUS, gsx.py, exp_format.h,
+  web/index.html). Bin `firmware/dist/golfsense_sticks3_v0.4.0_modes_44b9bf6.zip` (merged sha256
+  44ad25be…, 1,085,472 B; image checksum + hash valid; partitions = the recorder's layout).
+- [ ] Waiting on the user: flash it, try the double press both ways, then the range session in
+  Experiment mode (docs/10 §12). If the double press is awkward: the window is `window_ms` (500)
+  in `double_click.h`.
+
+## Experiment (context)
 * **Experiment step 1:** a controlled experiment with the StickS3 in its current attachment. Press
   the button → the screen blinks red, red, green → one swing → press the button to end it. 5 swings.
   No processing on the stick: it records **all sensor readings** so we can see what each sensor
@@ -81,10 +104,11 @@ temperature; ES8311 codec + MEMS mic (M5.Mic, I2S1: MCK 18, BCK 17, WS 15, DIN 1
   may be needed).
 
 ## Waiting on the user
-0. **Experiment (current):** sent 2026-12-04: the findings (docs/10 §11), the lc-0.2 bin. Asked
-   for: the range session with a ball using the experiment firmware (docs/10 §12; note per
-   recording: hit well / thin / fat / missed), the club's name, a charged battery (3.3 V at the
-   end of the first session). The lc-0.2 normal firmware is for live results if wanted.
+0. **Experiment (current):** sent 2026-12-04: the findings (docs/10 §11) and the lc-0.2 bin; then
+   the two-mode bin (`golfsense_sticks3_v0.4.0_modes_44b9bf6`, Swing + Experiment, side key twice).
+   Asked for: flash it and try the switch; the range session with a ball in Experiment mode
+   (docs/10 §12; note per recording: hit well / thin / fat / missed); the club's name; a charged
+   battery (3.3 V at the end of the first session).
 1. (Before the restart; the experiment comes first now) **Flash and test the 80029c9 bin** (reset fix + 3D trace; offset 0x0; sha256 a0955be6…), sent
    2026-12-03. App: reload to get SW cache v8. Asked for: does it still reset (hello `rst`); the
    `analysis … ms` and `trace: … points` serial lines; does "Swing in 3D" look right; and still:
@@ -138,4 +162,4 @@ temperature; ES8311 codec + MEMS mic (M5.Mic, I2S1: MCK 18, BCK 17, WS 15, DIN 1
 * **Cloud GitHub access (2026-11-30):** the Claude GitHub app has write access; pushes to `main` work.
 
 ## Last commit
-`b626e5c` (lc-0.2), `f28dda9` (report); see `git log -1` for the docs/WORKLOG commit after it.
+`44b9bf6` (two modes); see `git log -1` for the docs commit after it.

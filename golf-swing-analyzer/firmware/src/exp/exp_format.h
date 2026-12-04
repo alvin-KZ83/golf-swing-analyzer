@@ -1,6 +1,6 @@
 // Experiment step 1 (docs/10_experiment.md): the .gsx recording file, the USB transfer framing
 // and the button / countdown sequence. Pure C++ (no Arduino), header-only:
-//   src/exp/exp_main.cpp        writes it (StickS3 experiment build, env sticks3_exp)
+//   src/exp/exp_main.cpp        writes it (the StickS3 firmware's Experiment mode, env sticks3)
 //   test_host/exp_test.cpp      checks it (built and run by sim/tests/test_experiment.py)
 //   sim/swingsim/gsx.py         reads it (analysis, sim/exp_report.py)
 //   web/experiment.js           reads it (the USB download page)

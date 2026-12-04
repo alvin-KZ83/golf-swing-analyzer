@@ -5,8 +5,7 @@ over **Bluetooth LE**. One source tree builds for two boards:
 
 | PlatformIO env | Board | IMU | Flash / static RAM |
 |----------------|-------|-----|--------------------|
-| `sticks3` (default) | M5Stack StickS3 (development) | BMI270 at 1.6 kHz, I2C | 957.2 kB / 42.6 kB |
-| `sticks3_exp` | StickS3, **Experiment step 1** (`docs/10_experiment.md`): raw recordings of every sensor, no BLE or analysis, own flash layout (`partitions_exp.csv`) | BMI270 at 1.6 kHz + microphone 16 kHz | 693.9 kB / 27.7 kB |
+| `sticks3` (default) | M5Stack StickS3 (development). **Two modes** (`src/app_mode.h`, docs/03 §6.1): **Swing** (the GolfSense app) and **Experiment** (the raw recorder of `docs/10_experiment.md`); the side key pressed twice switches. Flash layout `partitions_sticks3.csv` (2 MB program, ~6 MB LittleFS) | BMI270 at 1.6 kHz, I2C; Experiment mode also the microphone at 16 kHz | 1,019.6 kB / 62.3 kB |
 | `p3` | GolfSense product board (`docs/05_product_design.md`, netlist `hw/design.py`) | LSM6DSV320X at 1.92 kHz, SPI (8 MHz; 10 MHz max per DS14623) | 768.1 kB / 34.6 kB |
 
 Board differences live in `src/board.h` (`board_sticks3.cpp`, `board_p3.cpp`),
@@ -50,12 +49,18 @@ Board differences live in `src/board.h` (`board_sticks3.cpp`, `board_p3.cpp`),
   Python by `sim/compare_lifecycle.py`). The app draws it under the swing result.
 
 * **Experiment step 1 (2026-12-04, StickS3 only; `docs/10_experiment.md`): ran on the stick
-  (five recordings, docs/10 §11).** `src/exp/exp_main.cpp` (env `sticks3_exp`, `GS_EXPERIMENT`) replaces `main.cpp`:
-  button A starts a red/red/green countdown and records the BMI270 FIFO, the microphone
-  (M5.Mic at unity gain, codec ADC 0 dB), IMU and chip temperature, battery, VBUS, charging and
-  button events until A again (20 s cap), then saves `/rNNNN.gsx` on LittleFS. Format, transfer
-  framing and the countdown sequencer: `src/exp/exp_format.h` (host test `test_host/exp_test.cpp`).
-  The other builds are unchanged (the BMI270 driver gained `readTemperature()`).
+  (five recordings, docs/10 §11).** `src/exp/exp_main.cpp`: button A starts a red/red/green
+  countdown and records the BMI270 FIFO, the microphone (M5.Mic at unity gain, codec ADC 0 dB),
+  IMU and chip temperature, battery, VBUS, charging and button events until A again (20 s cap),
+  then saves `/rNNNN.gsx` on LittleFS. Format, transfer framing and the countdown sequencer:
+  `src/exp/exp_format.h` (host test `test_host/exp_test.cpp`).
+* **Two modes (2026-12-04, StickS3 only):** the recorder, first a firmware of its own (env
+  `sticks3_exp`), is now the **Experiment mode** of `sticks3`, next to the **Swing mode**
+  (`main.cpp`). `src/app_mode.cpp` holds Arduino's `setup()`/`loop()`: it reads the mode from NVS
+  and runs `swingSetup/swingLoop` or `experimentSetup/experimentLoop`. A double press of KEY2
+  (`src/double_click.h`, host test `test_host/keys_test.cpp`) saves the other mode and restarts,
+  so each mode sets up the hardware as it did alone. Not yet run on the stick. `p3`: code bytes
+  unchanged (its `setup()`/`loop()` stay in `main.cpp`).
 
 ## Build and flash
 First time with a StickS3: follow [docs/08_bringup.md](../docs/08_bringup.md) (flashing from Chrome
@@ -66,7 +71,6 @@ pip install platformio
 cd firmware
 pio run                 # build the StickS3 firmware
 pio run -e p3           # build the product-board firmware
-pio run -e sticks3_exp  # build the Experiment step 1 recorder (docs/10_experiment.md)
 pio run -t upload       # flash over USB-C (hold the power key until the green LED blinks for download mode, if needed)
 pio device monitor      # serial log at 115200
 ```
@@ -94,10 +98,14 @@ can break the build. Set `PLATFORMIO_WORKSPACE_DIR=C:\pio\golfsense` first.
    was not a swing shows "No swing" with the reason (docs/03 §6). Manual recording: the app's
    Setup → "Record 5 s", or `rec 5` on the serial port.
 
-| Button | Short press | Hold 1 s |
-|--------|-------------|----------|
-| KEY1 (front) | next club (driver → 7-iron → wedge → putter); **good** while "How did it feel?" is shown | mount calibration |
-| KEY2 (side) | last swing ↔ session summary; **off** while "How did it feel?" is shown | full ↔ putt mode |
+| Button | Short press | Hold 1 s | Press twice |
+|--------|-------------|----------|-------------|
+| KEY1 (front) | next club (driver → 7-iron → wedge → putter); **good** while "How did it feel?" is shown | mount calibration | — |
+| KEY2 (side) | last swing ↔ session summary; **off** while "How did it feel?" is shown (StickS3: after 0.5 s, waiting for a second press) | full ↔ putt mode | StickS3: **Experiment mode** (restarts; docs/03 §6.1) |
+
+In Experiment mode (StickS3): KEY1 records (red, red, green, swing, KEY1 again); KEY2 twice while
+idle goes back to the Swing mode. Recordings are downloaded over USB with `web/experiment.html`
+(`docs/10_experiment.md`).
 
 ## Structure
 | Path | Role |

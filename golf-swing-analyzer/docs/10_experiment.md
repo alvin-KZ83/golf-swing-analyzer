@@ -3,7 +3,9 @@
 **Status (2026-12-04):** **run on the StickS3**: the user recorded five practice swings (no ball)
 and downloaded them; everything worked (§11). The findings set three thresholds of the normal
 StickS3 firmware (lifecycle `lc-0.2`, §11.3: the preliminary Experiment step 2). Next: the same
-recordings at the range with a ball (§12).
+recordings at the range with a ball (§12). **Since 2026-12-04 the recorder is the Experiment mode
+of the normal StickS3 firmware**: a double press of the side key switches between Swing and
+Experiment mode ([03 §6.1](03_interfaces.md)); no separate firmware to flash.
 
 ## 1. Goal
 The user's restart (2026-12-03): before tuning any automatic swing detection, record swings in
@@ -16,8 +18,10 @@ a controlled way and look at everything the stick's sensors produce.
 * **Experiment step 2 (later):** use what step 1 shows to redo the automatic capture (the stick
   waits for the ready moment at address, then records the swing on its own).
 
-The experiment is a separate firmware build (`sticks3_exp`). The normal GolfSense firmware, the
-app and Part 3 are unchanged.
+The recorder was a separate firmware build (`sticks3_exp`, fw `0.4.0-exp1`) for the first five
+recordings. Since 2026-12-04 it is the **Experiment mode** of the StickS3 firmware (env `sticks3`,
+fw `0.4.0-exp2` in the recordings; same recorder, same file format), next to the Swing mode (the
+GolfSense app). The app and Part 3 are unchanged.
 
 ## 2. What the stick records
 | Sensor | Chip | Stored as | Rate | What it may tell us |
@@ -39,19 +43,23 @@ StickS3 has no magnetometer; its IR LED and receiver do not help here and are no
 **Recording starts at the button press**, not at green: the two red lights (2.6 s) are the club
 held still at address. The recording ends at the second press, or after 20 s.
 
-## 3. Flash the experiment firmware
-Use the merged image `golfsense_sticks3_exp1_<commit>_merged.bin` the same way as
-[08 §1 A](08_bringup.md): Espressif's web flasher (https://espressif.github.io/esptool-js/) in
-Chrome or Edge, **Connect**, flash address **0x0**, **Program**, then press the power button once.
+## 3. Switch to Experiment mode
+The StickS3 firmware (merged image `golfsense_sticks3_v0.4.0_modes_<commit>_merged.bin`, flashed as
+[08 §1 A](08_bringup.md): Espressif's web flasher in Chrome or Edge, flash address **0x0**) has
+two modes. **Press the side key twice** (the larger key on the side, opposite the power key;
+within half a second): the stick shows "Experiment mode / Starting..." and restarts in it (about
+2 s). Press it twice again (while idle) to go back to the Swing mode. The stick starts in the
+mode it was last in.
 
-> **The experiment firmware has its own flash layout** (2 MB program, about 6 MB for
-> recordings). Flashing it **erases the normal firmware's swing log** on the stick. Sync the app
-> first if you want to keep it. To go back, flash the normal image (for example
-> `golfsense_sticks3_v0.4.0_80029c9_merged.bin`) at 0x0; download the recordings before that,
-> because they are erased in turn.
+> **Flash layout** (`partitions_sticks3.csv`): 2 MB program, about 6 MB of storage shared by
+> the swing log and the recordings. It is the old experiment firmware's layout, so flashing the
+> two-mode firmware over it **keeps the recordings**. Coming from an older normal firmware, the
+> storage is formatted once at the first start (the swing log and settings go; sync the app
+> first if you want them).
 
-After it starts, the screen shows **Experiment**, the battery, "Saved: 0  Free: 5.x MB" and
-"A: record (red, red, green)". Button A is the big button on the front.
+In Experiment mode the screen shows **Experiment**, the battery, "Saved: n  Free: x MB",
+"A: record (red, red, green)" and, at the bottom, "Side key twice: Swing mode". Button A is the
+big button on the front.
 
 ## 4. Record five swings
 Charge the stick first. The club and the stick's attachment stay as they are now.
@@ -75,7 +83,9 @@ the screen or in the USB log mean that sensor did not start: note it and send th
    https://alvin-kz83.github.io/golf-swing-analyzer/golf-swing-analyzer/web/experiment.html
    (also linked in the app: Setup → Experiment recordings).
 3. **Connect the stick (USB)** and pick the port (often "USB JTAG/serial debug unit"). The page
-   shows the firmware, free space and battery, and sets the stick's clock to the computer's.
+   shows the firmware, free space and battery, and sets the stick's clock to the computer's. If
+   the stick is in Swing mode, the page says so: press the side key twice, then Disconnect and
+   Connect again.
 4. **Download all (ZIP)**. Each file is checked (length and CRC-32) as it arrives.
 5. After checking the ZIP, **Delete selected…** frees the stick (it asks first).
 
@@ -130,10 +140,11 @@ The IMU is read in the StickS3's axes (X along the stick); right-handed.
 ## 7. Serial commands (USB, 115200)
 The download page uses these; a serial monitor works too. Answers are one JSON line; log lines
 start with `exp:`. While recording or saving, everything but `exp info` answers `{"t":"exp_busy"}`.
+In Swing mode every `exp` command answers `{"t":"exp_mode","mode":"swing","msg":…}` ([03 §7](03_interfaces.md)).
 
 | Command | Answer |
 |---------|--------|
-| `exp info` | `{"t":"exp_info","fw","imu_ok","mic_ok","fs_ok","recs","next","free","total","rtc","batt_mv","batt_pct","mic_vol","red_ms","gap_ms","max_s","state","err","reset"}` |
+| `exp info` | `{"t":"exp_info","fw","imu_ok","mic_ok","fs_ok","recs","next","free","total","rtc","batt_mv","batt_pct","mic_vol","red_ms","gap_ms","max_s","state","err","reset","mode"}` (`mode` "experiment" since fw 0.4.0-exp2) |
 | `exp ls` | `{"t":"exp_ls","files":[{"id","name","bytes","dur_s","rtc_start","end"}],"free","total"}` |
 | `exp get <id>` | `exp_begin {"id","name","bytes"}`, lines `d <base64 of ≤ 768 bytes>`, `exp_end {"id","bytes","crc32","lines"}` (CRC-32 as zlib, over the file) |
 | `exp rm <id>` / `exp rm all` | `{"t":"exp_rm","removed","free"}` |
@@ -141,6 +152,7 @@ start with `exp:`. While recording or saving, everything but `exp info` answers 
 | `exp mic <0-255>` | codec ADC volume register (191 = 0 dB, 0.5 dB steps; kept): `{"t":"exp_mic",…}` |
 | `exp cd <red_ms> <gap_ms> <max_s>` | countdown timing and limit (kept): `{"t":"exp_cd",…}` |
 | `regs` | the BMI270 configuration readback |
+| `mode swing` | switch to the Swing mode (idle only; restarts), as the side key pressed twice |
 
 ## 8. The recording file (.gsx)
 Defined in `firmware/src/exp/exp_format.h`; readers: `sim/swingsim/gsx.py` and `web/experiment.js`.
@@ -254,11 +266,11 @@ Checked: the Python reference and the C++ twin match (`sim/compare_lifecycle.py`
 top methods (they found all five), the capture's onset, and impact detection (no ball yet).
 
 ## 12. Next: at the range with a ball
-Flash the **experiment firmware** again for the range session: only it records the microphone,
-and the strike is the main open question. Five to ten swings with the same club and attachment,
-noting for each number whether the ball was hit well, thin, fat or missed. Then the report
-replays each recording through lc-0.2, so it also shows what the normal firmware would say.
-To see live results instead, flash the normal firmware (`golfsense_sticks3_…_lc02` image).
+Use the **Experiment mode** for the range session (side key twice): only it records the
+microphone, and the strike is the main open question. Five to ten swings with the same club and
+attachment, noting for each number whether the ball was hit well, thin, fat or missed. Then the
+report replays each recording through lc-0.2, so it also shows what the normal firmware would say.
+For live results in between, switch to the Swing mode (side key twice again).
 
 Open questions the range recordings answer:
 * the strike sound: level (does the mic at 0 dB clip? the whoosh already peaks at −24 dBFS; `exp

@@ -19,10 +19,11 @@ StickS3 sensors (M5 docs + M5Unified 0.3.0): BMI270 accel + gyro (1600 Hz FIFO) 
 temperature; ES8311 codec + MEMS mic (M5.Mic, I2S1: MCK 18, BCK 17, WS 15, DIN 16); M5PM1 PMIC
 (battery mV, VBUS mV, charging); RX8130 RTC (date/time); ESP32-S3 chip temperature; buttons
 (A G11, B G12). No magnetometer. IR TX/RX: not useful.
-- [ ] E1-1 Format + protocol: `.gsx` recording file (sections META json, IMUS, IMUK, POLL, MICS,
+- [x] E1-1 Format + protocol (`2a3a7f4`, reader + pytest next commit): `.gsx` recording file (sections META json, IMUS, IMUK, POLL, MICS,
   MICT), serial commands `exp ls|get|rm|time|info`, base64 + CRC32 transfer. Pure C++ header
-  `src/exp/exp_format.h` + host test; Python reader in `sim/exp_report.py`.
-- [ ] E1-2 Firmware: env `sticks3_exp` (own partition table: 2 MB app + ~6 MB LittleFS; no BLE, no
+  `src/exp/exp_format.h` + host test; Python reader `sim/swingsim/gsx.py` (+ clock fits),
+  `sim/tests/test_experiment.py` (5 tests).
+- [x] E1-2 Firmware (`2a3a7f4`; compiles: 694 kB flash, 27.7 kB RAM; untested on hardware): env `sticks3_exp` (own partition table: 2 MB app + ~6 MB LittleFS; no BLE, no
   analysis). Button A: red/red/green countdown, record from the press (the countdown = still
   address data) to the stop press (cap 20 s); PSRAM buffers; save to LittleFS ("Saving…").
   Mic: magnification 1, ADC volume 0 dB (M5Unified sets +32 dB and x16 for voice: the impact

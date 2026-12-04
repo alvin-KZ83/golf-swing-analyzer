@@ -238,23 +238,27 @@ def test_page_with_fake_stick(synthetic, tmp_path):
 
 
 # ---------------------------------------------------------------- the report (sim/exp_report.py)
-def synthetic_session(seed=5, sound_delay_ms=3.0, click_delay_ms=1.0, imu_hz=1598.7, mic_hz=16003.0):
+def synthetic_session(seed=5, sound_delay_ms=3.0, click_delay_ms=1.0, imu_hz=1598.7, mic_hz=16003.0, crack=True):
     """SYNTHETIC recording as the experiment firmware would write it: a simulated driver swing
-    (swingsim) after a still countdown, the start and stop presses as accelerometer jolts and mic
-    clicks, the impact as a mic crack sound_delay_ms after the IMU's jolt, a downswing whoosh 20 dB
-    over the floor, one FIFO gap of 3 frames at address, IMU and mic clocks off nominal.
-    Returns (gsx bytes, truth dict)."""
+    (swingsim) with the stick at 270° about the shaft, in the StickS3's axes (X along the shaft,
+    as the user's attachment, docs/10 §11), after a still countdown; the start and stop presses
+    as accelerometer jolts and mic clicks; the impact as a mic crack sound_delay_ms after the IMU's
+    jolt (none if not crack); a downswing whoosh 20 dB over the floor; one FIFO gap of 3 frames
+    at address; IMU and mic clocks off nominal. Returns (gsx bytes, truth dict)."""
+    from dataclasses import replace
+
     import exp_report as er
     from swingsim.config import BMI270_CRT, MOUNTS, SensorSetup
-    from swingsim.imu import simulate_imu
+    from swingsim.imu import simulate_imu, sticks3_axes
     from swingsim.kinematics import simulate_swing
     from swingsim.scenarios import golfer_swing, jitter
 
     rng = np.random.default_rng(seed)
-    setup = SensorSetup(imu=BMI270_CRT, odr_hz=1600, mount=MOUNTS["shaft60"], mount_cal_residual_deg=0.7)
+    mount = replace(MOUNTS["shaft60"], name="shaft270", roll_deg=270.0)
+    setup = SensorSetup(imu=BMI270_CRT, odr_hz=1600, mount=mount, mount_cal_residual_deg=0.7)
     sim = simulate_imu(simulate_swing(jitter(golfer_swing("male_avg", "driver"), rng), setup.mount, seed=seed),
                        setup, seed=seed + 1)
-    swing = np.column_stack([sim.gyro, sim.acc]).astype(float)
+    swing = np.column_stack([sticks3_axes(sim.gyro), sticks3_axes(sim.acc)]).astype(float)
     pre, post = int(4.6 * imu_hz), int(1.2 * imu_hz)
     raw = np.vstack([np.tile(swing[0], (pre, 1)) + rng.normal(0, 3, (pre, 6)), swing,
                      np.tile(swing[-1], (post, 1)) + rng.normal(0, 3, (post, 6))])
@@ -289,12 +293,12 @@ def synthetic_session(seed=5, sound_delay_ms=3.0, click_delay_ms=1.0, imu_hz=159
     x = rng.normal(0, 40, nm)
     from swingsim.analysis import AnalysisConfig, analyze
     from swingsim.config import CLUBS
-    ok = [r for r in analyze(sim, AnalysisConfig.for_mode(CLUBS["driver"], MOUNTS["shaft60"])) if r.ok]
+    ok = [r for r in analyze(sim, AnalysisConfig.for_mode(CLUBS["driver"], mount)) if r.ok]
     top_i = pre + int(round(ok[0].events["t_top"] * sim.fs))
     t_top = t_imu[top_i]
     down = (tm >= t_top) & (tm < t_imu[i_jolt])
     x[down] += rng.normal(0, 400, int(down.sum()))
-    for t_ev, delay, amp, f, tau in ((t_imu[i_jolt], sound_delay_ms, 20000, 3200, 3e-3),
+    for t_ev, delay, amp, f, tau in ((t_imu[i_jolt], sound_delay_ms, 20000 if crack else 0, 3200, 3e-3),
                                      (t_imu[i_stop], click_delay_ms, 6000, 1500, 2e-3)):
         u = (tm - (t_ev + delay * 1000)) / 1e6
         on = u >= 0
@@ -320,8 +324,9 @@ def synthetic_session(seed=5, sound_delay_ms=3.0, click_delay_ms=1.0, imu_hz=159
 
 
 def test_report_on_synthetic_session(tmp_path):
-    """SYNTHETIC: exp_report recovers the clocks, the address stillness, the swing, the sound delay
-    at impact, the click delay at the stop press, the whoosh, and writes the report and figures."""
+    """SYNTHETIC: exp_report recovers the clocks, the address stillness and the stick's roll, the
+    swing as the normal firmware would capture it, the model-free phases, the sound delay at
+    impact, the click delay at the stop press, the whoosh, and writes the report and figures."""
     import exp_report as er
     data, truth = synthetic_session()
     st, _ = er.analyse("r0005.gsx", data)
@@ -331,10 +336,17 @@ def test_report_on_synthetic_session(tmp_path):
     ad = st["address"]
     assert ad["still"] and ad["acc_norm_g"] == pytest.approx(truth["acc0_norm"], abs=0.002)  # sim offsets: not 1 g
     assert all(0.1 < v < 0.3 for v in ad["gyro_noise_dps"])  # 3 counts = 0.18 deg/s
+    assert ad["roll_from_data_deg"] == pytest.approx(270.0, abs=20.0)  # the simulated shaft lean moves it
     a = st["analysis"]
-    assert a["found"], a
-    assert a["metrics"]["tempo_ratio"] == pytest.approx(truth["tempo"], rel=0.01)
+    assert a["found"] and a["cls"] == "full_swing" and a["contact"], a
+    assert a["metrics"]["tempo_ratio"] == pytest.approx(truth["tempo"], rel=0.02)
     assert a["events_s"]["t_top"] == pytest.approx(truth["t_top"], abs=0.003)
+    wins = st["firmware"]["windows"]
+    assert [w["cls"] for w in wins if w["cls"] == "full_swing"] == ["full_swing"]
+    assert st["phases"]["top_s"] == pytest.approx(truth["t_top"], abs=0.03)
+    rd = st["ready"]
+    assert rd["still_before_s"]["under_8"] > 0.5 and rd["gyro_rms_dps"] < 3.0
+    assert rd["green_to_onset_s"] > 0 and rd["ready_off_before_onset_s"] < 0.1
     assert st["swing"]["impact_jolt_t_s"] == pytest.approx(truth["t_jolt"], abs=0.0015)
     mc = st["mic"]
     assert mc["clipped"] == 0 and mc["floor_dbfs"] == pytest.approx(20 * np.log10(40 / 32768), abs=1.0)
@@ -345,7 +357,12 @@ def test_report_on_synthetic_session(tmp_path):
     assert sp["button_t_s"] == pytest.approx(truth["t_stop"], abs=1e-4)
     assert sp["imu_jolt_t_s"] == pytest.approx(truth["t_stop"], abs=0.0015)
     assert sp["mic_minus_imu_ms"] == pytest.approx(1.0, abs=1.0)
+    assert sp["button_minus_imu_ms"] == pytest.approx(0.0, abs=2.0)
     assert st["slow"]["imu_temp_c"]["first"] == pytest.approx(31.0) and st["slow"]["battery_mv"]["first"] == 4012.0
+    # a practice swing (no ball): the whoosh, but no strike
+    st2, _ = er.analyse("r0007.gsx", synthetic_session(seed=7, crack=False)[0])
+    assert st2["mic"]["impact"] is None and "no 1 ms rise" in st2["mic"]["no_strike"]
+    assert st2["mic"]["whoosh"]["above_floor_db"] > 15
 
     # the CLI on the download ZIP (two recordings): report, summary, figures
     d2, _ = synthetic_session(seed=6, sound_delay_ms=2.0)

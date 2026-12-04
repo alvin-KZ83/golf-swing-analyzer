@@ -4,31 +4,34 @@
 
 RECORDINGS are .gsx files, folders holding them, or the ZIP saved by web/experiment.html.
 For each recording: one figure with every sensor on one time axis (seconds from the button
-press, the countdown shaded), a timing figure (impact and the stop click, all sensors), and a
-section in report.md:
-  * IMU: frames, loss, measured rate, FIFO reads; at address (the still countdown) the bias and
-    noise per axis and the gravity direction; in the swing the peaks, clipping, the reference
-    analysis (takeaway, top, impact, tempo; the firmware's v0.3 settings) and the lifecycle
-    detector's class;
+press, the countdown shaded), a timing figure (impact or passage, and the stop click, all
+sensors), and a section in report.md:
+  * what the normal StickS3 firmware would have done with it (the lifecycle capture and analysis,
+    lc-0.2, replayed on the recording: windows, class, takeaway, top, passage or contact, tempo),
+    model-free phases as a cross-check, the half second before the takeaway (stillness, the
+    "Ready" display) and the stick's roll about the shaft estimated from the data;
+  * IMU: frames, loss, measured rate, FIFO reads; at address (the countdown) the bias and noise
+    per axis and the gravity direction; in the swing the peaks, clipping and the impact jolt;
   * microphone: measured rate, DC offset, noise floor at address, loudest sound, clipping, the
-    impact sound (onset, main frequency) and the downswing "whoosh" against the floor;
+    downswing "whoosh" against the floor, and a ball strike if there is one (onset, frequency);
   * timing between the sensors: impact jolt (IMU) against the impact sound (mic), and the stop
     press (button event, IMU jolt, mic click);
   * slow sensors (temperatures, battery, USB, charging) and the events.
 A summary of all recordings ends report.md; summary.json holds every number.
 
-Every number is computed from the recording; nothing is interpolated or filled in. The mount is
-assumed nominal (the StickS3 firmware's 60° roll) for the reference analysis: angles that depend
-on it are approximate. Synthetic test data lives in sim/tests/test_experiment.py and is labelled
+Every number is computed from the recording; nothing is interpolated or filled in. The IMU is in
+the StickS3's axes (X along the stick, toward the grip on the club); the replay assumes the
+firmware's nominal mount (`--roll`, default 270°, the user's attachment in docs/10 §11) unless
+told otherwise: angles that depend on it (face, 3D) are approximate. Right-handed. Synthetic test data lives in sim/tests/test_experiment.py and is labelled
 synthetic there; it is never physical evidence.
 """
 from __future__ import annotations
 
 import argparse
-import io
 import json
 import sys
 import zipfile
+from dataclasses import replace
 from pathlib import Path
 
 import numpy as np
@@ -37,11 +40,20 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import raw_report as rr  # noqa: E402
 from swingsim import gsx  # noqa: E402
+from swingsim.analysis import AnalysisConfig  # noqa: E402
+from swingsim.config import CLUBS  # noqa: E402
+from swingsim.imu import ImuRecording, mount_rotation, sticks3_axes  # noqa: E402
+from swingsim.lifecycle import LifecycleCapture, LifecycleConfig, analyze_window, window_recording  # noqa: E402
 
 STILL_DPS = 8.0          # |w| below this counts as still (the lifecycle's address test, docs/09)
 SWING_DPS = 30.0         # |w| above this counts as motion when the analysis finds no takeaway
 PRESS_SETTLE_S = 0.3     # skip this long after the start press (the stick is still moving from it)
 ENV_MS = 1.0             # microphone envelope frame
+ROLL_DEG = 270.0         # the StickS3 firmware's nominal roll since lc-0.2 (app_config.h kMountRollDeg)
+FIRMWARE_ODR = 1600.0    # the rate the firmware's capture assumes (app_config.h kOdrNominal)
+STRIKE_RISE_DB = 15.0    # a ball strike: a 1 ms frame this far over the 10 ms before it,
+STRIKE_HP_HZ = 1000.0    # ... above this frequency (the whoosh's gusts are under ~300 Hz)
+SWING_CLASSES = ("full_swing", "partial_swing", "putt")
 
 
 # --------------------------------------------------------------------------- input
@@ -56,23 +68,6 @@ def load_inputs(paths) -> list[tuple[str, bytes]]:
         else:
             out.append((p.name, p.read_bytes()))
     return out
-
-
-def export_of(rec: gsx.Recording, name: str, club: str) -> rr.SwingExport:
-    """The recording's IMU as a raw swing export, so raw_report's analysis runs on it."""
-    im = rec.imu_meta
-    k = rec.frame_k()
-    c = rec.imu_clock()
-    fs = c.rate_hz if c else float(im.get("odr_hz", 1600))
-    lsb_d, lsb_g = float(im.get("lsb_per_dps", 16.384)), float(im.get("lsb_per_g", 2048.0))
-    rng_d, rng_g = float(im.get("range_dps", 2000)), float(im.get("range_g", 16))
-    fsc = rr.full_scale_counts(rng_d, lsb_d, rng_g, lsb_g)
-    gap_first = np.concatenate([[False], np.diff(k) > 1])
-    meta = dict(club_id=club, measured_odr_hz=fs, gyro_range_dps=rng_d, acc_range_g=rng_g,
-                raw=dict(seq_is_absolute=True, gaps_complete=True, lsb_per_dps=lsb_d, lsb_per_g=lsb_g))
-    return rr.SwingExport(session="experiment", swing_id=rec.meta.get("rec", name), seq=k.astype(np.int64),
-                          t_us=np.floor(k * 1e6 / fs + 0.5).astype(np.int64), raw=rec.imu.astype(np.int32),
-                          flags=rr.export_flags(rec.imu, fsc, gap_first), meta=meta)
 
 
 # --------------------------------------------------------------------------- helpers
@@ -128,8 +123,173 @@ def main_freq(x, rate, i0, ms=20.0):
     return float(f[int(np.argmax(sp))])
 
 
+# --------------------------------------------------------------------------- the StickS3 and its firmware
+def smooth(x: np.ndarray, n: int) -> np.ndarray:
+    n = max(1, int(n))
+    return np.convolve(x, np.ones(n) / n, mode="same")
+
+
+def stick_mount(roll_deg: float) -> np.ndarray:
+    """R_club_sensor of the StickS3 at `roll_deg` about the shaft (X along the shaft toward the grip),
+    as the firmware builds it (main.cpp buildConfig)."""
+    return sticks3_axes(mount_rotation(roll_deg))
+
+
+def roll_from_data(up: np.ndarray, takeaway_gz_dps: float | None) -> float | None:
+    """The stick's roll about the shaft from gravity at address (the face normal is horizontal, so
+    club x = (0, sin r, cos r) in sensor axes is perpendicular to "up"), the 180° ambiguity settled
+    by the takeaway (right-handed: club y = (0, -cos r, sin r) turns positive). Approximate: the
+    face normal tilts with the shaft's lean at address, and a few degrees of lean move the
+    estimate by about 10° (the simulator's swings: 16°)."""
+    r = float(np.degrees(np.arctan2(-up[2], up[1])) % 180.0)
+    if takeaway_gz_dps is None:
+        return r
+    # club y rate = -cos(r) gy + sin(r) gz; on the takeaway the z term dominates at r ~ 90 / 270
+    s = np.sin(np.radians(r))
+    return r if s * takeaway_gz_dps > 0 else (r + 180.0) % 360.0
+
+
+def stick_recording(rec: gsx.Recording, roll_deg: float) -> ImuRecording:
+    """The recording's IMU as the firmware sees it: StickS3 axes, its measured rate, gaps."""
+    im = rec.imu_meta
+    c = rec.imu_clock()
+    fs = c.rate_hz if c else float(im.get("odr_hz", 1600))
+    k = rec.frame_k().astype(float)
+    k -= k[0]
+    d = np.diff(k)
+    gaps = [(int(i) + 1, int(d[i]) - 1) for i in np.flatnonzero(d > 1)]
+    return ImuRecording(k=k, gyro=rec.imu[:, :3].astype(float), acc=rec.imu[:, 3:].astype(float), fs=fs,
+                        gyro_lsb_per_dps=float(im.get("lsb_per_dps", 16.384)),
+                        acc_lsb_per_g=float(im.get("lsb_per_g", 2048.0)),
+                        gyro_range_dps=float(im.get("range_dps", 2000)), acc_range_g=float(im.get("range_g", 16)),
+                        R_cs_nominal=stick_mount(roll_deg), t0_truth=0.0, fs_true=fs, gaps=gaps)
+
+
+def replay_firmware(irec: ImuRecording, t_first: float, club: str, roll_deg: float) -> tuple[list[dict], np.ndarray]:
+    """What the normal StickS3 firmware (lifecycle capture + analysis, lc-0.2) would have done with
+    the recording: its windows, each with the schema-2 record, times in seconds from the press.
+    A window still open at the end of the recording is closed there ("eof": the experiment stops
+    a few seconds after the swing). Also returns the firmware's "Ready" display per sample."""
+    putter = CLUBS[club].putter
+    cap = LifecycleCapture(LifecycleConfig.for_club(putter, fs=FIRMWARE_ODR))   # the firmware arms at the nominal rate
+    an_cfg = LifecycleConfig.for_club(putter, fs=irec.fs)                       # and analyses at the measured one
+    acfg = AnalysisConfig.for_mode(CLUBS[club], replace(rr.V03_MOUNT, roll_deg=roll_deg), **rr.V03_KW)
+    s = np.column_stack([irec.gyro, irec.acc]).astype(np.int64)
+    k = irec.k.astype(np.int64)
+    wins, ready = [], np.zeros(len(s), bool)
+    for i in range(len(s)):
+        cap.push(int(k[i]), s[i].tolist())
+        ready[i] = cap.is_ready
+        while (w := cap.take()) is not None:
+            wins.append(w)
+    if cap.state in (cap.ACTIVE, cap.POST):
+        cap._emit(cap.onset - cap.n_pre, cap.pos, "eof", cap.onset)
+        wins.append(cap.take())
+    out = []
+    for w in wins:
+        r = analyze_window(window_recording(w, irec), w, acfg, an_cfg)
+        t_w = t_first + (w.k0 - int(k[0])) / irec.fs
+        ev = {nm: (None if e["t"] is None else round(t_w + e["t"], 4)) for nm, e in r["events"].items()}
+        out.append(dict(from_s=round(t_w, 4), to_s=round(t_w + len(w.k) / irec.fs, 4), end=w.reason, cls=r["cls"],
+                        cls_reason=r["cls_reason"], address=r["address"], events_s=ev,
+                        why_missing={nm: e["reason"] for nm, e in r["events"].items() if e["t"] is None},
+                        metrics={nm: m.get("v") for nm, m in r["metrics"].items() if nm != "peak_rate_axes_dps"},
+                        bias_zero=(r.get("v03") or {}).get("frame", {}).get("bias_zero")))
+    return out, ready
+
+
+def simple_phases(t: np.ndarray, gyro: np.ndarray, t_from: float, fs: float) -> dict | None:
+    """Model-free phases (a cross-check, no address needed): the rotation across the shaft (StickS3
+    Y and Z), 25 ms mean. Peak = the fastest sample after t_from; top = the slowest moment in the
+    0.4 s before the downswing's rate (walking back from the peak) falls under 20 % of the peak;
+    takeaway = walking back from the backswing's fastest point until the rate is under 40, then
+    under 15 deg/s. The ratio is backswing / (top to the peak rate), not the analysis's tempo
+    (top to impact or passage)."""
+    wp = np.hypot(gyro[:, 1], gyro[:, 2])
+    ws = smooth(wp, round(0.025 * fs))
+    sel = t >= t_from
+    if not np.any(sel) or wp[sel].max() < 300:
+        return None
+    i_from = int(np.argmax(sel))
+    i_pk = int(np.argmax(np.where(sel, wp, -1)))
+    j1 = i_pk
+    while j1 > i_from and ws[j1] > 0.2 * wp[i_pk]:
+        j1 -= 1
+    j0 = max(int(np.searchsorted(t, t[j1] - 0.4)), i_from)
+    if j1 - j0 < 10:
+        return None
+    i_top = j0 + int(np.argmin(ws[j0:j1 + 1]))
+    h0 = max(int(np.searchsorted(t, t[i_top] - 1.5)), i_from)
+    if i_top - h0 < 10:
+        return None
+    i_hump = h0 + int(np.argmax(ws[h0:i_top]))
+    j = i_hump
+    while j > i_from and ws[j] > 40:
+        j -= 1
+    while j > i_from and ws[j] > 15:
+        j -= 1
+    tb, tp = float(t[i_top] - t[j]), float(t[i_pk] - t[i_top])
+    return dict(onset_s=_f(t[j], 4), top_s=_f(t[i_top], 4), peak_s=_f(t[i_pk], 4), peak_dps=_f(wp[i_pk], 1),
+                backswing_peak_dps=_f(ws[i_hump], 1), backswing_s=_f(tb, 3), top_to_peak_s=_f(tp, 3),
+                ratio=_f(tb / tp if tp > 0 else None, 2))
+
+
+def ready_stats(t: np.ndarray, wmag: np.ndarray, amag: np.ndarray, ready: np.ndarray, t_on: float,
+                t_green: float | None, fs: float) -> dict:
+    """The half second before the takeaway: how still the club was, and whether the firmware's
+    "Ready" display was on."""
+    rms = np.sqrt(smooth(wmag ** 2, round(0.05 * fs)))
+    pre = _span(t, t_on - 0.55, t_on - 0.05)
+    i_end = int(np.searchsorted(t, t_on - 0.05)) - 1
+    still = {}
+    for thr in (3, 8, 15, 30):
+        j = i_end
+        while j >= 0 and rms[j] < thr:
+            j -= 1
+        still[f"under_{thr}"] = _f((i_end - j) / fs, 2)
+    on = np.flatnonzero(ready[: max(i_end, 0)])
+    out = dict(gyro_rms_dps=_f(np.sqrt(np.mean(wmag[pre] ** 2)), 1) if np.any(pre) else None,
+               gyro_max_dps=_f(wmag[pre].max(), 1) if np.any(pre) else None,
+               acc_dev_max_g=_f(np.abs(amag[pre] - 1).max(), 3) if np.any(pre) else None,
+               still_before_s=still, green_to_onset_s=_f(t_on - t_green, 3) if t_green is not None else None,
+               ready_off_before_onset_s=_f(t_on - t[on[-1]], 2) if len(on) else None)
+    if t_green is not None:
+        cd = _span(t, PRESS_SETTLE_S, t_green)
+        out["countdown_still_fraction"] = _f(np.mean(rms[cd] < STILL_DPS), 2) if np.any(cd) else None
+    return out
+
+
+def highpass(x: np.ndarray, rate: float, f_hz: float) -> np.ndarray:
+    """Zero every frequency under f_hz (FFT; the recordings are seconds long)."""
+    sp = np.fft.rfft(x)
+    sp[np.fft.rfftfreq(len(x), 1 / rate) < f_hz] = 0
+    return np.fft.irfft(sp, len(x))
+
+
+def strike_sound(x, tm, t_pass: float, floor_rms: float | None, rate: float) -> dict | None:
+    """A ball strike: above STRIKE_HP_HZ, a 1 ms frame >= STRIKE_RISE_DB over the median of the
+    10 ms before it, from 50 ms before to 80 ms after the passage. The whoosh rises more slowly
+    and its gusts are low (in the recorded practice swings, 100-150 Hz)."""
+    te, env = envelope(highpass(x, rate, STRIKE_HP_HZ), tm, rate)
+    s = np.flatnonzero(_span(te, t_pass - 0.05, t_pass + 0.08))
+    best, i_b = 0.0, None
+    for i in s:
+        if i < 10:
+            continue
+        rise = db(env[i]) - db(np.median(env[i - 10:i]))
+        if rise > best:
+            best, i_b = rise, int(i)
+    if i_b is None or best < STRIKE_RISE_DB:
+        return None
+    i_pk = i_b + int(np.argmax(env[i_b:i_b + 6]))
+    on = sound_onset(x, tm, te[i_pk], floor_rms or 1e-4)
+    return dict(peak_dbfs=_f(db(env[i_pk]), 1), band=f"above {STRIKE_HP_HZ:g} Hz", peak_t_s=_f(te[i_pk], 4), onset_t_s=_f(on, 4), rise_db=_f(best, 1),
+                above_floor_db=_f(db(env[i_pk]) - db(floor_rms), 1) if floor_rms else None,
+                main_freq_hz=_f(main_freq(x, rate, int(np.searchsorted(tm, on))) if on else None, 0))
+
+
 # --------------------------------------------------------------------------- one recording
-def analyse(name: str, data: bytes, club: str = "driver") -> tuple[dict, dict]:
+def analyse(name: str, data: bytes, club: str = "driver", roll: float = ROLL_DEG) -> tuple[dict, dict]:
     """(stats, arrays for the plots)."""
     rec = gsx.read(data)
     m = rec.meta
@@ -167,24 +327,25 @@ def analyse(name: str, data: bytes, club: str = "driver") -> tuple[dict, dict]:
                             frames_per_read_max=int(rec.polls["frames"].max()))
     st["imu"] = imu
 
-    # reference analysis (raw_report's swing path) on the whole recording
-    ana_ev = None
-    try:
-        sw, _, ana = rr.swing_stats(export_of(rec, name, club), club)
-        a = sw["analysis"]
-        if isinstance(a, dict):
-            t_first = float(t[0])
-            ana_ev = {kk: t_first + v for kk, v in a["events"].items()}
-            st["analysis"] = dict(found=True, events_s={kk: round(v, 4) for kk, v in ana_ev.items()},
-                                  metrics={kk: (_f(v, 3) if isinstance(v, float) else v) for kk, v in a["metrics"].items()},
-                                  quality={kk: (_f(v, 3) if isinstance(v, float) else v) for kk, v in a["quality"].items()},
-                                  more_swings=a["more_swings"])
-        else:
-            st["analysis"] = dict(found=False, reasons=[r["reason"] for r in a])
-        st["lifecycle"] = dict(cls=sw["lifecycle"]["cls"], reason=sw["lifecycle"]["cls_reason"],
-                               tempo=_f(sw["lifecycle"]["metrics"].get("tempo_ratio"), 3))
-    except Exception as e:  # a recording without a swing (or too short) still gets its sensor tables
-        st["analysis"] = dict(found=False, reasons=[f"{type(e).__name__}: {e}"])
+    # what the normal StickS3 firmware would have done (lifecycle capture + analysis, lc-0.2)
+    fs = c.rate_hz if c else float(im.get("odr_hz", 1600))
+    ana_ev, ready = None, np.zeros(len(t), bool)
+    if len(t) > 100:
+        windows, ready = replay_firmware(stick_recording(rec, roll), float(t[0]), club, roll)
+    else:
+        windows = []
+    st["firmware"] = dict(alg="lc-0.2", roll_deg=roll, club=club, windows=windows)
+    main_w = next((w for w in windows if w["cls"] in SWING_CLASSES), None)
+    if main_w:
+        e = main_w["events_s"]
+        ana_ev = dict(t_start=e["onset"], t_top=e["top"], t_passage=e["passage"],
+                      t_impact=e["contact"] if e["contact"] is not None else e["passage"])
+        st["analysis"] = dict(found=True, cls=main_w["cls"], end=main_w["end"], address=main_w["address"],
+                              contact=e["contact"] is not None, events_s=ana_ev, metrics=main_w["metrics"])
+    else:
+        st["analysis"] = dict(found=False, reasons=[f"{w['end']}, {w['cls']}: {w['cls_reason']}" for w in windows]
+                              or ["no motion captured"])
+    st["phases"] = simple_phases(t, gyro, t_green if t_green is not None else PRESS_SETTLE_S, fs)
 
     # address: after the start press settles, until green (or the takeaway, if earlier)
     a0 = PRESS_SETTLE_S
@@ -206,6 +367,15 @@ def analyse(name: str, data: bytes, club: str = "driver") -> tuple[dict, dict]:
             # gravity in sensor axes: the angle of each sensor axis from straight up
             axis_from_up_deg=[_f(np.degrees(np.arccos(np.clip(u, -1, 1))), 1) for u in up],
         )
+        t_on = ana_ev["t_start"] if ana_ev else (st["phases"] or {}).get("onset_s")
+        gz = None
+        if t_on is not None:
+            ts_ = _span(t, t_on, t_on + 0.15)
+            gz = float(gyro[ts_, 2].mean()) if np.any(ts_) else None
+        st["address"]["roll_from_data_deg"] = _f(roll_from_data(up, gz), 1)
+    t_on = ana_ev["t_start"] if ana_ev else (st["phases"] or {}).get("onset_s")
+    if t_on is not None:
+        st["ready"] = ready_stats(t, wmag, amag, ready, t_on, t_green, fs)
     # swing: the takeaway (or the first motion after address) to the stop press
     s0 = ana_ev["t_start"] - 0.1 if ana_ev else None
     if s0 is None:
@@ -271,17 +441,24 @@ def analyse(name: str, data: bytes, club: str = "driver") -> tuple[dict, dict]:
                 if np.sum(ss) > 16:
                     mic[f"{nm}_dbfs"] = _f(db(np.sqrt(np.mean(x[ss] ** 2))), 1)
                     mic[f"{nm}_above_floor_db"] = _f(db(np.sqrt(np.mean(x[ss] ** 2))) - db(floor_rms), 1)
-        # the impact sound: the loudest moment near the IMU's impact
-        t_ref = t_jolt if t_jolt is not None else (ana_ev["t_impact"] if ana_ev else None)
-        if t_ref is not None and len(te):
-            es = _span(te, t_ref - 0.25, t_ref + 0.25)
+        if ana_ev and len(te):
+            # the downswing whoosh: the loudest 1 ms from the top to 50 ms after the passage
+            t_pass = ana_ev["t_passage"] if ana_ev["t_passage"] is not None else ana_ev["t_impact"]
+            es = _span(te, ana_ev["t_top"], t_pass + 0.05)
             if np.any(es):
                 ie = int(np.argmax(np.where(es, env, -1)))
-                on = sound_onset(x, tm, te[ie], floor_rms or 1e-4)
-                mic["impact"] = dict(peak_dbfs=_f(db(env[ie]), 1), peak_t_s=_f(te[ie], 4), onset_t_s=_f(on, 4),
+                t_rate = (st.get("swing") or {}).get("peak_rate_t_s")
+                mic["whoosh"] = dict(peak_dbfs=_f(db(env[ie]), 1), peak_t_s=_f(te[ie], 4),
                                      above_floor_db=_f(db(env[ie]) - db(floor_rms), 1) if floor_rms else None,
-                                     main_freq_hz=_f(main_freq(x, rate, int(np.searchsorted(tm, on))) if on else None, 0),
-                                     minus_imu_jolt_ms=_f((on - t_jolt) * 1000, 2) if on is not None and t_jolt is not None else None)
+                                     minus_rate_peak_ms=_f((te[ie] - t_rate) * 1000, 1) if t_rate is not None else None)
+            sk = strike_sound(x, tm, t_pass, floor_rms, rate)
+            if sk:
+                sk["minus_imu_jolt_ms"] = (_f((sk["onset_t_s"] - t_jolt) * 1000, 2)
+                                           if sk["onset_t_s"] is not None and t_jolt is not None else None)
+            mic["impact"] = sk
+            if not sk:
+                mic["no_strike"] = (f"no 1 ms rise of {STRIKE_RISE_DB:g} dB above {STRIKE_HP_HZ:g} Hz near "
+                                    "the passage (no ball, or the strike was quiet)")
     st["mic"] = mic
 
     # ---- the stop press: button event, IMU jolt, mic click
@@ -303,6 +480,8 @@ def analyse(name: str, data: bytes, club: str = "driver") -> tuple[dict, dict]:
                     click["mic_above_floor_db"] = _f(db(env[ie]) - db(floor_rms), 1)
                 if on is not None and "imu_jolt_t_s" in click:
                     click["mic_minus_imu_ms"] = _f((on - click["imu_jolt_t_s"]) * 1000, 2)
+        if "imu_jolt_t_s" in click:
+            click["button_minus_imu_ms"] = _f((tb - click["imu_jolt_t_s"]) * 1000, 1)
         st["stop_press"] = click
 
     # ---- slow sensors
@@ -377,7 +556,7 @@ def plot_overview(path: Path, st: dict, A: dict) -> None:
     for ax in axs:
         _marks(ax, st, A["ana_ev"])
     axs[-1].set_xlabel("seconds from the button press (red bands: countdown lights; green: go; grey: stop; "
-                       "black: takeaway, top, impact from the analysis)")
+                       "black: takeaway, top, impact or passage from the firmware replay)")
     found = st.get("analysis", {}).get("found")
     axs[0].set_title(f"{st['name']}: {st.get('dur_s')} s, {st['imu']['frames']} IMU frames "
                      f"({st['imu']['lost']} lost), {st['mic']['samples']} mic samples"
@@ -395,8 +574,9 @@ def plot_timing(path: Path, st: dict, A: dict) -> None:
 
     cols = []
     if A["t_jolt"] is not None:
-        mi = st["mic"].get("impact", {})
-        cols.append(("impact", A["t_jolt"], A["t_jolt"], mi.get("onset_t_s")))
+        mi = st["mic"].get("impact") or {}
+        cols.append(("impact" if st["analysis"].get("contact") else "passage", A["t_jolt"], A["t_jolt"],
+                     mi.get("onset_t_s")))
     sp = st.get("stop_press")
     if sp and sp.get("imu_jolt_t_s") is not None:
         cols.append(("stop press", sp["button_t_s"], sp["imu_jolt_t_s"], sp.get("mic_onset_t_s")))
@@ -444,19 +624,43 @@ def recording_markdown(st: dict) -> str:
              f"{st.get('end')}; firmware {st.get('fw')}. Figures: `{Path(st['name']).stem}_overview.png`, "
              f"`{Path(st['name']).stem}_timing.png`.")
     L.append("")
+    fw = st.get("firmware", {})
     a = st.get("analysis", {})
+    L.append(f"**Normal StickS3 firmware, replayed** ({fw.get('alg')}, {fw.get('club')}, mount roll "
+             f"{_v(fw.get('roll_deg'))}°): {len(fw.get('windows', []))} window(s).")
+    L.append("")
+    if fw.get("windows"):
+        L += ["| window (s) | ended by | class | address | takeaway | top | passage | contact | finish | tempo |",
+              "|---|---|---|---|---|---|---|---|---|---|"]
+        for w in fw["windows"]:
+            e = w["events_s"]
+            L.append(f"| {w['from_s']:.2f}–{w['to_s']:.2f} | {w['end']} | {w['cls']} | {_v(w['address'])} | "
+                     f"{_v(e['onset'])} | {_v(e['top'])} | {_v(e['passage'])} | {_v(e['contact'])} | {_v(e['finish'])} | "
+                     f"{_v(_f(w['metrics'].get('tempo_ratio'), 2))} |")
+        L.append("")
     if a.get("found"):
-        e, mt = a["events_s"], a["metrics"]
-        L.append(f"**Reference analysis** (firmware v0.3 settings, nominal mount): takeaway {e['t_start']:.3f} s, "
-                 f"top {e['t_top']:.3f} s, impact {e['t_impact']:.3f} s; tempo {_v(mt.get('tempo_ratio'))}, "
-                 f"backswing {_v(mt.get('backswing_s'))} s, downswing {_v(mt.get('downswing_s'))} s, "
-                 f"head speed {_v(mt.get('head_speed_mph'))} mph, impact detected {_v(mt.get('impact'))}.")
+        mt = a["metrics"]
+        L.append(f"The swing: **{a['cls']}**, tempo {_v(_f(mt.get('tempo_ratio'), 2))} (backswing "
+                 f"{_v(_f(mt.get('backswing_s'), 3))} s, downswing {_v(_f(mt.get('downswing_s'), 3))} s to the "
+                 f"{'contact' if a['contact'] else 'passage'}), backswing {_v(_f(mt.get('backswing_deg'), 0))}°, "
+                 f"speed {_v(_f(mt.get('speed_mph'), 1))} mph, face {_v(_f(mt.get('face_deg'), 1))}° (relative to address), "
+                 f"peak {_v(_f(mt.get('peak_rate_dps'), 0))} deg/s.")
     else:
-        L.append(f"**Reference analysis:** no swing found ({'; '.join(map(str, a.get('reasons', [])))}).")
-    lc = st.get("lifecycle")
-    if lc:
-        L.append(f"Lifecycle detector: class **{lc['cls']}**" + (f" ({lc['reason']})" if lc["reason"] else "")
-                 + f", tempo {_v(lc['tempo'])}.")
+        L.append(f"**No swing found:** {'; '.join(map(str, a.get('reasons', [])))}.")
+    ph = st.get("phases")
+    if ph:
+        L.append(f"Model-free cross-check (rotation across the shaft): takeaway {ph['onset_s']} s, top {ph['top_s']} s, "
+                 f"peak {ph['peak_dps']} deg/s at {ph['peak_s']} s; backswing {ph['backswing_s']} s, top to peak "
+                 f"{ph['top_to_peak_s']} s, ratio {ph['ratio']}.")
+    rd = st.get("ready")
+    if rd:
+        sb = rd["still_before_s"]
+        L.append(f"Before the takeaway (last 0.5 s): \\|ω\\| RMS {_v(rd['gyro_rms_dps'])}, max {_v(rd['gyro_max_dps'])} deg/s, "
+                 f"\\|a\\| within {_v(rd['acc_dev_max_g'])} g of 1 g; still (50 ms RMS) under 3 / 8 / 15 / 30 deg/s for "
+                 f"{_v(sb['under_3'])} / {_v(sb['under_8'])} / {_v(sb['under_15'])} / {_v(sb['under_30'])} s; green → takeaway "
+                 f"{_v(rd['green_to_onset_s'])} s; the firmware's \"Ready\" was "
+                 + ("never on" if rd["ready_off_before_onset_s"] is None else f"last on {rd['ready_off_before_onset_s']} s before")
+                 + ".")
     L.append("")
     im = st["imu"]
     L += ["| IMU | value |", "|---|---|",
@@ -474,7 +678,8 @@ def recording_markdown(st: dict) -> str:
               f"| gyro noise (SD) x / y / z | {_v(ad['gyro_noise_dps'])} deg/s |",
               f"| accel mean x / y / z (norm) | {_v(ad['acc_mean_g'])} g ({ad['acc_norm_g']} g) |",
               f"| accel noise (SD) x / y / z | {_v(ad['acc_noise_mg'])} mg |",
-              f"| sensor x / y / z axis from straight up | {_v(ad['axis_from_up_deg'])}° |"]
+              f"| sensor x / y / z axis from straight up | {_v(ad['axis_from_up_deg'])}° |",
+              f"| roll about the shaft from the data (gravity, takeaway) | {_v(ad.get('roll_from_data_deg'))}° |"]
     sw = st.get("swing")
     if sw:
         clip = ", ".join(f"{k_} {v}" for k_, v in sw["clipped"].items() if v) or "none"
@@ -495,18 +700,26 @@ def recording_markdown(st: dict) -> str:
           f"| loudest | {_v(mc.get('peak_dbfs'))} dBFS at {_v(mc.get('peak_t_s'))} s; clipped samples {_v(mc.get('clipped'))} |",
           f"| backswing / downswing level above the floor | {_v(mc.get('backswing_above_floor_db'))} / "
           f"{_v(mc.get('downswing_above_floor_db'))} dB |"]
+    wh = mc.get("whoosh")
+    if wh:
+        L.append(f"| downswing whoosh: peak, above floor, − the peak rotation | {_v(wh['peak_dbfs'])} dBFS at "
+                 f"{_v(wh['peak_t_s'])} s, {_v(wh['above_floor_db'])} dB, {_v(wh['minus_rate_peak_ms'])} ms |")
     ip = mc.get("impact")
     if ip:
-        L.append(f"| impact sound: peak, onset, above floor, main frequency | {_v(ip['peak_dbfs'])} dBFS, "
-                 f"{_v(ip['onset_t_s'])} s, {_v(ip['above_floor_db'])} dB, {_v(ip['main_freq_hz'])} Hz |")
-        L.append(f"| impact sound onset − IMU jolt | {_v(ip['minus_imu_jolt_ms'])} ms |")
+        L.append(f"| strike sound: peak, onset, rise, above floor, main frequency | {_v(ip['peak_dbfs'])} dBFS, "
+                 f"{_v(ip['onset_t_s'])} s, {_v(ip['rise_db'])} dB in 1 ms, {_v(ip['above_floor_db'])} dB, "
+                 f"{_v(ip['main_freq_hz'])} Hz |")
+        L.append(f"| strike sound onset − IMU jolt | {_v(ip['minus_imu_jolt_ms'])} ms |")
+    elif mc.get("no_strike"):
+        L.append(f"| strike sound | none: {mc['no_strike']} |")
     sp = st.get("stop_press")
     if sp:
         L += ["", "| Stop press | value |", "|---|---|",
               f"| button event | {_v(sp.get('button_t_s'))} s |",
               f"| IMU jolt | {_v(sp.get('imu_jolt_t_s'))} s ({_v(sp.get('imu_jolt_g_per_ms'))} g/ms) |",
               f"| mic click onset (above floor) | {_v(sp.get('mic_onset_t_s'))} s ({_v(sp.get('mic_above_floor_db'))} dB) |",
-              f"| mic − IMU | {_v(sp.get('mic_minus_imu_ms'))} ms |"]
+              f"| mic − IMU | {_v(sp.get('mic_minus_imu_ms'))} ms |",
+              f"| button event − IMU jolt | {_v(sp.get('button_minus_imu_ms'))} ms |"]
     if st["slow"]:
         L += ["", "| Slow sensor | n | first | last | min | max |", "|---|---|---|---|---|---|"]
         for nm, s in st["slow"].items():
@@ -518,30 +731,40 @@ def recording_markdown(st: dict) -> str:
 
 def summary_markdown(sts: list[dict]) -> str:
     L = ["## Summary", "",
-         "| Rec | s | end | IMU Hz | lost | mic Hz | address \\|ω\\| (bias + noise) | peak \\|ω\\| | peak \\|a\\| | clipped g / a "
-         "| tempo | mic floor | impact sound | downswing above floor | impact mic − IMU | click mic − IMU |",
-         "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|"]
+         "| Rec | s | IMU Hz | lost | mic Hz | roll (data) | before takeaway: \\|ω\\| RMS, still < 8 | green → takeaway "
+         "| firmware: windows, class | tempo | model-free ratio | peak \\|ω\\| | peak \\|a\\| | clipped g / a "
+         "| mic floor | whoosh above floor | strike | click mic − IMU | button lag |",
+         "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|"]
     for s in sts:
-        sw, ad, mc = s.get("swing", {}), s.get("address", {}), s["mic"]
+        sw, ad, mc, rd = s.get("swing", {}), s.get("address", {}), s["mic"], s.get("ready") or {}
         cg = sum(v for k_, v in sw.get("clipped", {}).items() if k_.startswith("g")) if sw else None
         ca = sum(v for k_, v in sw.get("clipped", {}).items() if k_.startswith("a")) if sw else None
-        a = s.get("analysis", {})
+        a, wins = s.get("analysis", {}), s.get("firmware", {}).get("windows", [])
+        sp = s.get("stop_press") or {}
         L.append("| " + " | ".join(_v(v) for v in (
-            s.get("rec"), s.get("dur_s"), s.get("end"), s["imu"]["rate_hz"], s["imu"]["lost"], mc.get("rate_hz"),
-            ad.get("gyro_rms_dps"), sw.get("peak_rate_dps"), sw.get("peak_acc_g"),
-            f"{_v(cg)} / {_v(ca)}", a.get("metrics", {}).get("tempo_ratio") if a.get("found") else "no swing",
-            mc.get("floor_dbfs"), (mc.get("impact") or {}).get("peak_dbfs"), mc.get("downswing_above_floor_db"),
-            (mc.get("impact") or {}).get("minus_imu_jolt_ms"), (s.get("stop_press") or {}).get("mic_minus_imu_ms"))) + " |")
+            s.get("rec"), _f(s.get("dur_s"), 2), s["imu"]["rate_hz"], s["imu"]["lost"], mc.get("rate_hz"),
+            ad.get("roll_from_data_deg"),
+            f"{_v(rd.get('gyro_rms_dps'))}, {_v((rd.get('still_before_s') or {}).get('under_8'))} s",
+            rd.get("green_to_onset_s"),
+            f"{len(wins)}, {a['cls'] + ' (' + a['end'] + ')' if a.get('found') else 'no swing'}",
+            _f(a.get("metrics", {}).get("tempo_ratio"), 2) if a.get("found") else None,
+            (s.get("phases") or {}).get("ratio"), sw.get("peak_rate_dps"), sw.get("peak_acc_g"),
+            f"{_v(cg)} / {_v(ca)}", mc.get("floor_dbfs"), (mc.get("whoosh") or {}).get("above_floor_db"),
+            "yes" if mc.get("impact") else "none", sp.get("mic_minus_imu_ms"), sp.get("button_minus_imu_ms"))) + " |")
     L.append("")
     L.append("Units: Hz measured from the clock fits; |ω| in deg/s, |a| in g; mic levels in dBFS (0 = full scale), "
-             "differences in dB; timing differences in ms (positive: the mic hears it after the IMU feels it).")
+             "differences in dB; timing differences in ms (mic − IMU positive: the mic hears it after the IMU feels it; "
+             "button lag: the button event after the press's jolt). Tempo: the firmware's (backswing / downswing to the "
+             "contact or passage); model-free ratio: backswing / top to the peak rotation.")
     return "\n".join(L) + "\n"
 
 
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("inputs", nargs="+", type=Path, help=".gsx files, folders, or the download ZIP")
-    ap.add_argument("--club", default="driver")
+    ap.add_argument("--club", default="driver", help="the club swung (for the replay's speed and lever)")
+    ap.add_argument("--roll", type=float, default=ROLL_DEG,
+                    help="the stick's roll about the shaft for the replay (default: the firmware's nominal)")
     ap.add_argument("--out", type=Path, default=Path("experiment_report"))
     ap.add_argument("--no-plots", action="store_true")
     a = ap.parse_args(argv)
@@ -555,7 +778,7 @@ def main(argv=None) -> int:
                       "Times are seconds from the button press that started each recording.", ""]
     for name, data in items:
         try:
-            st, A = analyse(name, data, a.club)
+            st, A = analyse(name, data, a.club, a.roll)
         except Exception as e:  # a damaged file: say so, go on with the others
             print(f"{name}: {type(e).__name__}: {e}", file=sys.stderr)
             parts += [f"## {name}", "", f"Could not read: {type(e).__name__}: {e}", ""]
@@ -566,8 +789,9 @@ def main(argv=None) -> int:
             plot_timing(a.out / f"{stem}_timing.png", st, A)
         sts.append(st)
         parts.append(recording_markdown(st))
+        an = st.get("analysis", {})
         print(f"{name}: {st['imu']['frames']} IMU frames, {st['mic']['samples']} mic samples, "
-              f"swing {'found' if st.get('analysis', {}).get('found') else 'not found'}")
+              + (f"{an['cls']}, tempo {_f(an['metrics'].get('tempo_ratio'), 2)}" if an.get("found") else "no swing"))
     if sts:
         parts.insert(4, summary_markdown(sts))
     (a.out / "report.md").write_text("\n".join(parts))

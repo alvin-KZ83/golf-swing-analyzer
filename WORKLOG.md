@@ -32,6 +32,11 @@ the old layout); env `sticks3_exp` goes. Swing mode answers `exp …` serial com
   was flashed (the two-mode bin is its first run on hardware: a possible cause); recovery = download
   mode (hold power until the green LED blinks), erase, flash; known-good image `exp1_ab5d347`.
   Waiting on: the S3 symptoms, and whether to build for the Plus2.
+  **Update: the user: "The s3 didnt break by flashing its completely dead. Is it better to just use
+  a new s3 then for us?"** Recommended: yes, a new StickS3 (everything is built and tuned for it;
+  the Plus2 needs a new IMU driver, mic setup and re-tuning). On the new stick: flash the two-mode
+  bin (its first hardware run; `exp1_ab5d347` is the known-good fallback), check the switch, then the
+  range session. No Plus2 work unless the user asks.
 
 ## Experiment (context)
 * **Experiment step 1:** a controlled experiment with the StickS3 in its current attachment. Press

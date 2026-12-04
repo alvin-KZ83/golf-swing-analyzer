@@ -6,7 +6,7 @@ from dataclasses import replace
 
 import numpy as np
 
-from swingsim.analysis import AnalysisConfig, analyze
+from swingsim.analysis import AnalysisConfig, analyze, club_trace
 from swingsim.config import BMI270_CRT, CLUBS, MOUNTS, SensorSetup
 from swingsim.imu import mount_rotation, simulate_imu, sticks3_axes
 from swingsim.kinematics import simulate_swing
@@ -16,8 +16,8 @@ KW = dict(sat_reconstruct=True, speed_method="omega", club_lever=True, impact_je
           impact_gyro_drop_dps_per_ms=80.0)
 
 
-def _errors(R_for, club="7iron", n=6):
-    setup = SensorSetup(imu=BMI270_CRT, odr_hz=1600, mount=MOUNTS["shaft60"], mount_cal_residual_deg=0.0)
+def _errors(R_for, club="7iron", n=6, mount=MOUNTS["shaft60"]):
+    setup = SensorSetup(imu=BMI270_CRT, odr_hz=1600, mount=mount, mount_cal_residual_deg=0.0)
     cfg = AnalysisConfig.for_mode(CLUBS[club], setup.mount, **KW)
     tempo, face, missed = [], [], 0
     for i in range(n):
@@ -48,6 +48,38 @@ def test_sticks3_default_mount_measures_like_calibrated():
     assert missed == 0
     assert tempo.max() < 0.05
     assert np.percentile(face, 95) < 3.0
+
+
+def _head(q, v=np.array([0.0, 0.0, -1.0])):
+    """Club head direction from the hands in the trace's world frame (X target, Z up)."""
+    w, u = q[0], np.asarray(q[1:])
+    return v + 2 * np.cross(u, np.cross(u, v) + w * v)
+
+
+def test_measured_attachment_roll_270():
+    """Experiment step 1 (docs/10 §11): the user's stick sits at 270 deg (gravity at address and
+    the takeaway's direction, as here). Face and tempo hardly depend on the roll, but the 3D
+    view does: with 270 the head starts in front of the golfer (world -Y) and the takeaway goes
+    away from the target (-X); the old 60 deg default mirrors the view."""
+    m270 = replace(MOUNTS["shaft60"], name="shaft270", roll_deg=270.0)
+    missed, tempo, face = _errors(sticks3_axes(mount_rotation(270.0)), mount=m270)
+    assert missed == 0 and tempo.max() < 0.05 and np.percentile(face, 95) < 4.0
+    setup = SensorSetup(imu=BMI270_CRT, odr_hz=1600, mount=m270, mount_cal_residual_deg=0.0)
+    tr = simulate_swing(golfer_swing("male_avg", "driver"), m270, seed=310)
+    rec = simulate_imu(tr, setup, seed=410)
+    heads = {}
+    for roll in (270.0, 60.0):
+        cfg = AnalysisConfig.for_mode(CLUBS["driver"], replace(m270, roll_deg=roll), **KW)
+        stick = replace(rec, gyro=sticks3_axes(rec.gyro), acc=sticks3_axes(rec.acc),
+                        R_cs_nominal=sticks3_axes(mount_rotation(roll)))
+        r = [x for x in analyze(stick, cfg) if x.ok][0]
+        c = club_trace(stick, cfg, r)
+        t = c["t0"] + np.arange(len(c["q"])) * c["dt"]
+        heads[roll] = [_head(c["q"][np.searchsorted(t, x)]) for x in (t[0], r.events["t_start"] + 0.3)]
+    (addr, back) = heads[270.0]
+    assert addr[1] < -0.3 and back[0] < -0.3
+    (addr, back) = heads[60.0]
+    assert not (addr[1] < -0.3 and back[0] < -0.3)
 
 
 def test_old_default_mount_was_wrong_on_the_sticks3():

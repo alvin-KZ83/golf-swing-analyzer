@@ -17,6 +17,9 @@ sim/compare_lifecycle.py):
     - without a downswing, quiet for pause_max_s ends the window ("stopped": waggles, handling,
       an aborted backswing). A shorter quiet spell is a pause (e.g. at the top) and the window
       goes on;
+    - after a downswing without such a rest, follow_max_s after the downswing was seen ends the
+      window ("follow"; Experiment step 1, docs/10 §11: the club kept moving after every swing).
+      The capture then waits for a quiet moment before it arms again, as after a timeout;
     - timeout_s after the onset ends it ("timeout"). The data are kept; the capture then waits
       for a quiet moment before it arms again, so walking with the club gives one window, not
       one every 8 s;
@@ -31,7 +34,8 @@ sim/compare_lifecycle.py):
   reason, metrics with a status, and clipping by phase (record schema 2).
 
 Every threshold here is a proposed starting value (G3.2 §3), not a validated one: tune them on
-recorded traces (docs/09 step B).
+recorded traces (docs/09 step B). lc-0.2 (docs/10 §11) set ready_dps, follow_max_s and
+addr_bias_max_dps from the user's five recorded practice swings (Experiment step 1).
 """
 from __future__ import annotations
 
@@ -43,8 +47,8 @@ import numpy as np
 from .analysis import AnalysisConfig, analyze
 from .imu import ImuRecording
 
-ALG_VERSION = "lc-0.1"
-END_REASONS = ("finish", "stopped", "timeout", "split", "manual")
+ALG_VERSION = "lc-0.2"
+END_REASONS = ("finish", "stopped", "timeout", "split", "manual", "follow")
 CLASSES = ("full_swing", "partial_swing", "putt", "aborted", "handling", "timeout", "uncertain",
            "no_motion")
 
@@ -55,7 +59,8 @@ class LifecycleConfig:
     gyro_lsb_per_dps: float = 16.384
     acc_lsb_per_g: float = 2048.0
     # online capture
-    ready_dps: float = 15.0          # "Ready" display only; never a gate
+    ready_dps: float = 30.0          # "Ready" display only; never a gate (lc-0.2: 3 of 5 recorded
+                                     # addresses never stayed under 15 deg/s, docs/10 §11)
     ready_acc_g: float = 0.10
     ready_s: float = 0.30
     onset_dps: float = 40.0
@@ -67,6 +72,7 @@ class LifecycleConfig:
     quiet_dps: float = 30.0
     quiet_acc_g: float = 0.15
     finish_s: float = 0.35
+    follow_max_s: float = 2.0        # after a downswing: end the window this long after it, if no rest
     pause_max_s: float = 1.2
     preroll_s: float = 1.5
     postroll_s: float = 0.5
@@ -76,6 +82,8 @@ class LifecycleConfig:
     addr_acc_g: float = 0.12
     addr_min_s: float = 0.25
     weak_addr_s: float = 0.10        # fallback: a quiet moment (quiet_dps, quiet_acc_g) this long
+    addr_bias_max_dps: float = 1.0   # an address whose mean rate is larger is moving: zero gyro bias
+                                     # (BMI270 offset < 0.5 deg/s in the recordings, docs/10 §11)
     min_backswing_deg: float = 20.0
     min_down_peak_dps: float = 150.0
     full_swing_deg: float = 150.0    # backswing club rotation for a "full" swing
@@ -123,6 +131,7 @@ class LifecycleCapture:
         self.n_pre, self.n_post = _n(fs, c.preroll_s), _n(fs, c.postroll_s)
         self.n_onset, self.n_fin = _n(fs, c.onset_s), _n(fs, c.finish_s)
         self.n_pause, self.n_timeout = _n(fs, c.pause_max_s), _n(fs, c.timeout_s)
+        self.n_follow = _n(fs, c.follow_max_s)
         self.n_ready = _n(fs, c.ready_s)
         self.alpha = 1.0 / (fs * c.dir_tau_s)
         self.cap = max(capacity or 0, self.n_pre + self.n_timeout + self.n_post + 16)
@@ -144,6 +153,7 @@ class LifecycleCapture:
         self.turn = 0.0                             # deg turned along d since the (re)start
         self.peak = 0.0
         self.downswing = False
+        self.down_at = -1                           # sample position where the downswing was seen
         self.finish = -1
         self.post_end = -1
 
@@ -249,6 +259,7 @@ class LifecycleCapture:
                 if dot < -c.downswing_dps:
                     if self.turn >= c.min_turn_deg:
                         self.downswing = True
+                        self.down_at = p
                     else:                               # forward press: restart the direction
                         self.d = [wx / wn, wy / wn, wz / wn]
                         self.turn = 0.0
@@ -266,6 +277,9 @@ class LifecycleCapture:
                 if self.pos >= self.post_end:
                     self._emit(self.onset - self.n_pre, self.pos, "finish", self.onset)
                     self._reset(self.IDLE)
+            elif self.downswing and p - self.down_at >= self.n_follow:
+                self._emit(self.onset - self.n_pre, self.pos, "follow", self.onset)
+                self._reset(self.COOLDOWN)
             elif not self.downswing and self.quiet_run >= self.n_pause:
                 self._emit(self.onset - self.n_pre, self.pos, "stopped", self.onset)
                 self._reset(self.IDLE)
@@ -346,7 +360,7 @@ def analyze_window(rec: ImuRecording, win: Window, acfg: AnalysisConfig, cfg: Li
     onset = win.onset if win.reason != "manual" else _offline_onset(wn, cfg, _n(fs, cfg.onset_s))
 
     relaxed = replace(acfg, still_gyro_dps=cfg.addr_dps, still_acc_dev_g=cfg.addr_acc_g,
-                      still_min_s=cfg.addr_min_s, sign_from_peak=True)
+                      still_min_s=cfg.addr_min_s, sign_from_peak=True, max_bias_dps=cfg.addr_bias_max_dps)
     if not putt:
         relaxed = replace(relaxed, min_backswing_deg=cfg.min_backswing_deg,
                           min_down_peak_dps=cfg.min_down_peak_dps)
@@ -408,7 +422,8 @@ def analyze_window(rec: ImuRecording, win: Window, acfg: AnalysisConfig, cfg: Li
     else:
         why = {"timeout": "timeout before the club came to rest",
                "split": "the next motion began before a rest",
-               "manual": "no rest before the end of the recording"}.get(win.reason, "no rest before the window end")
+               "manual": "no rest before the end of the recording",
+               "follow": f"no rest within {cfg.follow_max_s:g} s of the downswing"}.get(win.reason, "no rest before the window end")
         event("finish", None, None, "quiet interval", why if onset >= 0 else "no motion")
 
     seg_end = fi if fi >= 0 else n

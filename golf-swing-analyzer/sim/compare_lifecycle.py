@@ -24,7 +24,7 @@ from swingsim.analysis import AnalysisConfig, SwingResult, club_trace
 from swingsim.config import BMI270_CRT, CLUBS, GOLFERS, MOUNTS, SensorSetup
 from swingsim.imu import simulate_imu
 from swingsim.kinematics import simulate_nonswing, simulate_swing
-from swingsim.lc_scenarios import concat, cut, forward_press, steady_turning, top_pause
+from swingsim.lc_scenarios import address_creep, concat, cut, forward_press, keep_moving, steady_turning, top_pause
 from swingsim.lifecycle import LifecycleConfig, analyze_window, capture_stream, window_recording
 from swingsim.scenarios import golfer_swing, jitter
 
@@ -75,6 +75,12 @@ def scenarios():
     out["quick_pair"] = (concat(r1, _sim(GOLFERS["male_avg"].with_(address_s=0.05), 20)[1]), "driver", None)
     _, r = _sim(GOLFERS["male_avg"], 21)
     out["timeout_then_swing"] = (concat(steady_turning(r, 10.0, np.random.default_rng(21)), r), "driver", None)
+    # lc-0.2 (docs/10 §11): no rest after the swing, then the next swing; a creeping address
+    tr, r = _sim(GOLFERS["male_avg"], 23)
+    w = capture_stream(r, LifecycleConfig(fs=r.fs))[0]
+    moving = keep_moving(r, (w.k0 - int(r.k[0])) + w.finish, 4.0, np.random.default_rng(23))
+    out["follow_then_swing"] = (concat(moving, _sim(GOLFERS["male_avg"], 24)[1]), "driver", None)
+    out["creeping_address"] = (address_creep(tr, r, np.random.default_rng(25)), "driver", None)
     _, r = _sim(GOLFERS["male_avg"], 22)
     out["manual_swing"] = (r, "driver", {200: 3.5})
     out["manual_still"] = (cut(r, 0, int(1.4 * r.fs)), "driver", {10: 1.0})

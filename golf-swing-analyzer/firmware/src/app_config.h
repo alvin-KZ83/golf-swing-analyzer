@@ -44,8 +44,10 @@ constexpr double kAccRangeG = 16.0;
 constexpr size_t kRingSamples = 16384;    // 10.2 s at 1600 Hz
 constexpr size_t kMaxWindow = kRingSamples;
 constexpr double kMaxMotionS = 6.0;       // v0.3 SwingCapture only (not used on the StickS3)
-// mount (v0.3: clamp on the shaft directly below the grip, 60 deg roll)
-constexpr double kMountRollDeg = 60.0;
+// mount: on the shaft directly below the grip. Roll 270 deg = the user's attachment as measured
+// in Experiment step 1 (docs/10 §11: gravity at address and the takeaway's direction, right-
+// handed); the v0.3 product design's 60 deg did not match it. Calibration (SR-9) still wins.
+constexpr double kMountRollDeg = 270.0;
 constexpr double kMountRadialM = 0.013;
 constexpr double kMountAlongM = -0.205;   // + toward the butt end
 constexpr bool kSpeedRigid = false;       // accelerometer clips on the shaft (SR-12): gyro model

@@ -1,6 +1,7 @@
 """Synthetic stream edits for the lifecycle tests (sim/tests/test_lifecycle.py) and the C++
 equivalence check (sim/compare_lifecycle.py): a pause at the top, a forward press, quick
-repeats, a long motion. The simulator has no such motions of its own (it ignores
+repeats, a long motion, and (lc-0.2, after the user's recorded swings, docs/10 §11) a club that
+keeps moving after the swing and an address that creeps. The simulator has no such motions of its own (it ignores
 Swing.hitch_at_top_s), so they are spliced into simulated recordings.
 """
 from __future__ import annotations
@@ -63,3 +64,21 @@ def steady_turning(rec: ImuRecording, seconds: float, rng, amp_dps=100.0, period
     tt = np.arange(int(seconds * rec.fs)) / rec.fs
     w = amp_dps * np.sin(2 * np.pi * tt / period_s)[:, None] * np.array([0.0, 0.0, 1.0])
     return splice(still, len(still.gyro), w, np.repeat(still.acc[-1:], len(tt), axis=0), rng)
+
+
+def keep_moving(rec: ImuRecording, at: int, seconds: float, rng, amp_dps=100.0, period_s=1.0) -> ImuRecording:
+    """rec up to sample `at`, then `seconds` of back-and-forth turning that never rests (the
+    club kept moving after every recorded swing)."""
+    head = cut(rec, 0, at)
+    tt = np.arange(int(seconds * rec.fs)) / rec.fs
+    w = amp_dps * np.sin(2 * np.pi * tt / period_s)[:, None] * np.array([0.0, 0.0, 1.0])
+    return splice(head, at, w, np.repeat(head.acc[-1:], len(tt), axis=0), rng)
+
+
+def address_creep(truth, rec: ImuRecording, rng, dps=(0.0, 4.8, 6.4), seconds=0.5) -> ImuRecording:
+    """A slow drift (8 deg/s) for `seconds` just before the takeaway: 3 of the 5 recorded
+    addresses crept at 10-20 deg/s. 8 deg/s stays under the relaxed address limit (12 deg/s),
+    so the drift is inside the analysis's address window."""
+    i = fw_index(rec, truth.events["t_start"])
+    w = np.tile(np.asarray(dps, float), (int(seconds * rec.fs), 1))
+    return splice(rec, i, w, np.repeat(rec.acc[i - 1:i], len(w), axis=0), rng)

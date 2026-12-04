@@ -426,6 +426,10 @@ bool Analyzer::segment(const Input& in, const Config& cfg, size_t s0, size_t s1,
   }
   b = b * (1.0 / (a1 - a0));
   f0 = f0 * (1.0 / (a1 - a0));
+  if (cfg.max_bias_dps > 0 && norm(b) / kDeg > cfg.max_bias_dps) {  // a moving address
+    b = V3{0, 0, 0};
+    res.bias_zero = true;
+  }
   const V3 zA = f0 * (1.0 / norm(f0));
   const double still_s = (s1 - s0) / fs;
   res.bias_dps[0] = b.x / kDeg;
@@ -733,6 +737,7 @@ bool Analyzer::clubTrace(const Input& in, const Config& cfg, const Result& r, Cl
   }
   b = b * (1.0 / (a1 - a0));
   f0 = f0 * (1.0 / (a1 - a0));
+  if (r.bias_zero) b = V3{0, 0, 0};  // as the analysis chose
   const V3 zA = f0 * (1.0 / norm(f0));
   const V3 n_face = row(cfg.R_cs, 0);
   V3 xA = n_face - zA * dot(n_face, zA);

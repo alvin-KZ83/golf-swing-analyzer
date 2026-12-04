@@ -15,7 +15,7 @@ from swingsim.imu import simulate_imu
 from swingsim.kinematics import simulate_nonswing, simulate_swing
 from swingsim.lifecycle import (CLASSES, END_REASONS, LifecycleCapture, LifecycleConfig, analyze_window,
                                 capture_stream, window_recording)
-from swingsim.lc_scenarios import concat, cut, forward_press, steady_turning, top_pause
+from swingsim.lc_scenarios import address_creep, concat, cut, forward_press, keep_moving, steady_turning, top_pause
 from swingsim.scenarios import golfer_swing, jitter
 
 SETUP = SensorSetup(imu=BMI270_CRT, odr_hz=1600, mount=MOUNTS["shaft60"], mount_cal_residual_deg=0.7)
@@ -170,6 +170,48 @@ def test_timeout_keeps_the_data_and_rearms_after_a_rest():
     assert len(w0.k) == pytest.approx((1.5 + 8.0) * fs, abs=2)
     assert r0["cls"] == "timeout" and r0["events"]["finish"]["reason"].startswith("timeout")
     assert out[1][1]["cls"] == "full_swing"
+
+
+# ------------------------------------------------------------------ lc-0.2 (docs/10 §11)
+def test_swing_without_a_finish_rest_ends_after_the_follow_through():
+    """The user's recorded swings never came to rest afterwards: the window ends follow_max_s after
+    the downswing ("follow"), not at the 8 s timeout, and the capture waits for a rest before
+    it arms again."""
+    tr, rec = _sim(GOLFERS["male_avg"], seed=5)
+    (w0, _), = _run(rec)
+    moving = keep_moving(rec, (w0.k0 - int(rec.k[0])) + w0.finish, 4.0, np.random.default_rng(4))
+    _, rec2 = _sim(GOLFERS["male_avg"], seed=7)
+    out = _run(concat(moving, rec2))
+    assert [w.reason for w, _ in out] == ["follow", "finish"]
+    assert [r["cls"] for _, r in out] == ["full_swing", "full_swing"]
+    w, r = out[0]
+    cfg = LifecycleConfig()
+    t_end = len(w.k) / rec.fs
+    assert r["events"]["top"]["t"] + 0.5 * cfg.follow_max_s < t_end < r["events"]["passage"]["t"] + cfg.follow_max_s
+    assert r["events"]["finish"]["t"] is None and "no rest within 2 s" in r["events"]["finish"]["reason"]
+    assert abs(r["metrics"]["tempo_ratio"]["v"] - tr.metrics["tempo_ratio"]) <= 0.10
+    assert r["metrics"]["follow_through_s"]["status"] == "unavailable"
+
+
+def test_moving_address_uses_zero_gyro_bias():
+    """3 of the user's 5 addresses crept at 10-20 deg/s: the mean rate there is motion, not the
+    gyro bias (< 0.5 deg/s), so the analysis uses zero."""
+    tr, rec = _sim(GOLFERS["male_avg"])
+    (_, r), = _run(rec)
+    assert not r["v03"]["frame"]["bias_zero"]
+    (_, r), = _run(address_creep(tr, rec, np.random.default_rng(6)))
+    assert r["cls"] == "full_swing" and r["v03"]["frame"]["bias_zero"]
+    assert abs(r["metrics"]["tempo_ratio"]["v"] - tr.metrics["tempo_ratio"]) <= 0.10
+
+
+@pytest.mark.parametrize("dps,ready", [(20.0, True), (35.0, False)])
+def test_ready_display_allows_a_slight_creep(dps, ready):
+    cfg = LifecycleConfig()
+    cap = LifecycleCapture(cfg)
+    c = round(dps * cfg.gyro_lsb_per_dps)
+    for k in range(int(0.4 * cfg.fs)):
+        cap.push(k, [0, c, 0, 0, 0, 2048])
+    assert cap.is_ready == ready
 
 
 # ------------------------------------------------------------------ data quality

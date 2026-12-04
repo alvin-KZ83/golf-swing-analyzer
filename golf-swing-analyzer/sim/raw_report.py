@@ -322,10 +322,10 @@ def swing_stats(ex: SwingExport, club: str | None = None) -> tuple[dict, ImuReco
                     seq_absolute=bool(m.get("raw", {}).get("seq_is_absolute", False)),
                     gaps_complete=m.get("raw", {}).get("gaps_complete"))
     if m.get("R_club_sensor") is None:
-        st["mount"] = "nominal 60° roll (the export carries no R_cs)"
+        st["mount"] = "nominal 60° roll, simulator axes (the export carries no R_cs)"
     else:
         st["mount"] = ("the device's calibrated R_cs (SR-9)" if m.get("mount_calibrated")
-                       else "the device's R_cs (nominal 60° roll: this club was not calibrated)")
+                       else "the device's nominal R_cs (this club was not calibrated)")
     kw = dict(V03_KW)
     st["lever"] = "simulator default per club [A]"
     if m.get("speed_lever_m"):     # the lever the device used (FR-11 fit or the default)

@@ -81,7 +81,7 @@ size_t formatWindowJson(const WindowRecord& w, const RecordMeta& m, double fs, c
         r.shaft_angle_address_deg, r.impact ? "true" : "false", r.gyro_saturated_ms, r.gyro_unrecovered_ms,
         r.accel_saturated_ms, r.gaps, r.still_s, confidenceName(r.confidence));
   }
-  o.f(",\"alg\":\"lc-0.1\",\"cls\":\"%s\",\"cls_conf\":\"%s\",\"cls_reason\":", lcClassName(w.cls), w.cls_conf);
+  o.f(",\"alg\":\"lc-0.2\",\"cls\":\"%s\",\"cls_conf\":\"%s\",\"cls_reason\":", lcClassName(w.cls), w.cls_conf);
   if (w.cls_reason[0]) o.str(w.cls_reason);
   else o.f("null");
   o.f(",\"end\":\"%s\",\"addr\":", endReasonName(w.win.reason));

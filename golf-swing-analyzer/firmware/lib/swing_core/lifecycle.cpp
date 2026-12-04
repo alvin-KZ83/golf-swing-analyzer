@@ -33,6 +33,7 @@ const char* endReasonName(EndReason r) {
     case EndReason::Timeout: return "timeout";
     case EndReason::Split: return "split";
     case EndReason::Manual: return "manual";
+    case EndReason::Follow: return "follow";
   }
   return "?";
 }
@@ -66,6 +67,7 @@ void LifecycleCapture::configure(const LifecycleConfig& cfg, size_t capacity_sam
   n_pause_ = c.samples(c.pause_max_s);
   n_timeout_ = c.samples(c.timeout_s);
   n_ready_ = c.samples(c.ready_s);
+  n_follow_ = c.samples(c.follow_max_s);
   alpha_ = 1.0 / (c.fs * c.dir_tau_s);
   const size_t need = static_cast<size_t>(n_pre_ + n_timeout_ + n_post_ + 16);
   const size_t cap = std::max({capacity_samples, cap_, need});
@@ -96,6 +98,7 @@ void LifecycleCapture::resetCandidate(State s) {
   turn_ = 0;
   peak_ = 0;
   downswing_ = false;
+  down_at_ = -1;
   finish_ = -1;
   post_end_ = -1;
 }
@@ -235,6 +238,7 @@ bool LifecycleCapture::push(int32_t k, const int16_t s[6]) {
         if (dot < -c.downswing_dps) {
           if (turn_ >= c.min_turn_deg) {
             downswing_ = true;
+            down_at_ = p;
           } else {  // forward press: restart the direction
             d_[0] = wx / wn;
             d_[1] = wy / wn;
@@ -261,6 +265,9 @@ bool LifecycleCapture::push(int32_t k, const int16_t s[6]) {
           emit(onset_ - n_pre_, pos_, EndReason::Finish, onset_);
           resetCandidate(State::Idle);
         }
+      } else if (downswing_ && p - down_at_ >= n_follow_) {
+        emit(onset_ - n_pre_, pos_, EndReason::Follow, onset_);
+        resetCandidate(State::Cooldown);
       } else if (!downswing_ && quiet_run_ >= n_pause_) {
         emit(onset_ - n_pre_, pos_, EndReason::Stopped, onset_);
         resetCandidate(State::Idle);
@@ -376,6 +383,7 @@ void analyzeWindow(Analyzer& an, const Input& in, const Config& club_cfg, const 
   relaxed.still_acc_dev_g = lc.addr_acc_g;
   relaxed.still_min_s = lc.addr_min_s;
   relaxed.sign_from_peak = true;
+  relaxed.max_bias_dps = lc.addr_bias_max_dps;
   if (!putt) {
     relaxed.min_backswing_deg = lc.min_backswing_deg;
     relaxed.min_down_peak_dps = lc.min_down_peak_dps;
@@ -473,9 +481,12 @@ void analyzeWindow(Analyzer& an, const Input& in, const Config& club_cfg, const 
   } else if (onset < 0) {
     missEvent(out.ev[WindowRecord::Finish], "no motion");
   } else {
+    std::snprintf(out.finish_reason, sizeof out.finish_reason, "no rest within %g s of the downswing",
+                  lc.follow_max_s);
     const char* why = win.reason == EndReason::Timeout ? "timeout before the club came to rest"
                     : win.reason == EndReason::Split   ? "the next motion began before a rest"
                     : win.reason == EndReason::Manual  ? "no rest before the end of the recording"
+                    : win.reason == EndReason::Follow  ? out.finish_reason
                                                        : "no rest before the window end";
     missEvent(out.ev[WindowRecord::Finish], why);
   }

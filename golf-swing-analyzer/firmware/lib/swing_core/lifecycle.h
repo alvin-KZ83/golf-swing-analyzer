@@ -9,6 +9,8 @@
 //              at least min_turn_deg of turn (a reversal before that is a forward press)
 //   finish   : after a downswing, quiet for finish_s; the window keeps postroll_s after the
 //              start of that rest
+//   follow   : after a downswing without such a rest, follow_max_s after the downswing was seen
+//              (lc-0.2, docs/10 §11); the capture then waits for a rest before it arms again
 //   stopped  : no downswing, and quiet for pause_max_s (waggles, handling, aborted backswings)
 //   timeout  : timeout_s after the onset; the data are kept, and the capture waits for a rest
 //              before it arms again
@@ -19,7 +21,9 @@
 // a weak one, and builds the schema-2 record: class, events with confidence and reason,
 // metrics with a status, follow-through, total duration, clipping by phase.
 //
-// Every threshold is a proposed starting value (G3.2 §3), not a validated one.
+// Every threshold is a proposed starting value (G3.2 §3), not a validated one. lc-0.2 set
+// ready_dps, follow_max_s and addr_bias_max_dps from the user's five recorded practice swings
+// (Experiment step 1, docs/10 §11).
 #pragma once
 
 #include <cstddef>
@@ -35,7 +39,7 @@ struct LifecycleConfig {
   double gyro_lsb_per_dps = 16.384;
   double acc_lsb_per_g = 2048.0;
   // online capture
-  double ready_dps = 15.0;        // "Ready" display only; never a gate
+  double ready_dps = 30.0;        // "Ready" display only; never a gate (lc-0.2: was 15)
   double ready_acc_g = 0.10;
   double ready_s = 0.30;
   double onset_dps = 40.0;
@@ -47,6 +51,7 @@ struct LifecycleConfig {
   double quiet_dps = 30.0;
   double quiet_acc_g = 0.15;
   double finish_s = 0.35;
+  double follow_max_s = 2.0;      // after a downswing: end the window this long after it, if no rest
   double pause_max_s = 1.2;
   double preroll_s = 1.5;
   double postroll_s = 0.5;
@@ -56,6 +61,7 @@ struct LifecycleConfig {
   double addr_acc_g = 0.12;
   double addr_min_s = 0.25;
   double weak_addr_s = 0.10;      // fallback: a quiet moment (quiet_dps, quiet_acc_g) this long
+  double addr_bias_max_dps = 1.0; // an address whose mean rate is larger is moving: zero gyro bias
   double min_backswing_deg = 20.0;
   double min_down_peak_dps = 150.0;
   double full_swing_deg = 150.0;  // backswing club rotation for a "full" swing
@@ -67,7 +73,7 @@ struct LifecycleConfig {
   int64_t samples(double seconds) const;
 };
 
-enum class EndReason : uint8_t { Finish, Stopped, Timeout, Split, Manual };
+enum class EndReason : uint8_t { Finish, Stopped, Timeout, Split, Manual, Follow };
 const char* endReasonName(EndReason r);
 
 struct WindowInfo {
@@ -117,7 +123,7 @@ class LifecycleCapture {
   size_t idx(int64_t pos) const { return static_cast<size_t>(pos % static_cast<int64_t>(cap_)); }
 
   LifecycleConfig cfg_;
-  int64_t n_pre_, n_post_, n_onset_, n_fin_, n_pause_, n_timeout_, n_ready_;
+  int64_t n_pre_, n_post_, n_onset_, n_fin_, n_pause_, n_timeout_, n_ready_, n_follow_;
   double alpha_;
   size_t cap_ = 0;
   std::vector<int16_t> ring_;
@@ -133,6 +139,7 @@ class LifecycleCapture {
   double d_[3] = {0, 0, 0};
   double turn_ = 0, peak_ = 0;
   bool downswing_ = false;
+  int64_t down_at_ = -1;       // stream position where the downswing was seen
   // the pending window
   bool ready_ = false;
   int64_t w_start_ = 0, w_end_ = 0, w_onset_ = 0, w_finish_ = -1;
@@ -173,6 +180,7 @@ struct WindowRecord {
   const char* endpoint = nullptr; // downswing end: "contact" | "passage" | nullptr
   LcEvent ev[kEvents];
   char none_reason[160] = {0};    // shared text for missing top / passage / contact
+  char finish_reason[48] = {0};   // text for a missing finish after a "follow" end
   LcMetric backswing_s, downswing_s, tempo_ratio, follow_through_s, total_s;
   LcMetric backswing_deg, speed_mph, face_deg, peak_rate_dps;
   bool peak_axes_valid = false;

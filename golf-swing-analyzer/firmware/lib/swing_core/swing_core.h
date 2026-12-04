@@ -62,6 +62,8 @@ struct Config {
   bool sat_reconstruct = true;              // v0.2: cross-axis gyro reconstruction
   bool sign_from_peak = false;              // lifecycle (StickS3): swing direction from the
                                             // fastest sample, not the first 0.35 s
+  double max_bias_dps = 0.0;                // lifecycle (StickS3, lc-0.2): an address whose mean
+                                            // rate exceeds this is moving: zero bias (0 = off)
 
   // Defaults for the putter (analysis.py AnalysisConfig.for_mode)
   void applyPuttDefaults();
@@ -112,6 +114,7 @@ struct Result {
   double bias_dps[3] = {0, 0, 0};
   // sample indices for Analyzer::clubTrace(): address window a0..a1, integration end
   int32_t frame_a0 = -1, frame_a1 = -1, frame_end = -1;
+  bool bias_zero = false;  // the address moved (max_bias_dps): zero gyro bias was used
 };
 
 // Club orientation for the 3D swing view (docs/09 step F): twin of club_trace() in

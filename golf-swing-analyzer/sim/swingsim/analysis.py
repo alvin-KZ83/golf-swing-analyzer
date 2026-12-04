@@ -46,6 +46,9 @@ class AnalysisConfig:
     sign_from_peak: bool = False        # lifecycle (StickS3): swing direction from the fastest
                                         # sample (the downswing), not the first 0.35 s (a forward
                                         # press can turn those the wrong way)
+    max_bias_dps: float = 0.0           # lifecycle (StickS3, lc-0.2): an address whose mean rate
+                                        # exceeds this is moving, so its mean is not the gyro bias:
+                                        # use zero (0 = off: the address mean is always the bias)
 
     @classmethod
     def for_mode(cls, club: Club, mount: Mount, **kw) -> "AnalysisConfig":
@@ -69,7 +72,8 @@ class SwingResult:
     quality: dict = field(default_factory=dict)
     traces: dict = field(default_factory=dict)
     frame: dict = field(default_factory=dict)    # sample indices for club_trace(): address
-                                                 # window a0..a1, integration end i_end
+                                                 # window a0..a1, integration end i_end; bias_zero:
+                                         # the address moved, zero gyro bias was used
 
 
 # ---------------------------------------------------------------- quaternions
@@ -177,6 +181,15 @@ def _rates(rec: ImuRecording, cfg: AnalysisConfig):
     return t, w, f, g_sat, g_bad, a_sat, a_sat_ax
 
 
+def _address_bias(w_addr: np.ndarray, cfg: AnalysisConfig) -> tuple[np.ndarray, bool]:
+    """Gyro bias (rad/s) from the address window: its mean rate, unless that is larger than
+    cfg.max_bias_dps (a moving address), then zero. Returns (bias, zeroed)."""
+    b = w_addr.mean(axis=0)
+    if cfg.max_bias_dps > 0 and np.linalg.norm(b) / DEG > cfg.max_bias_dps:
+        return np.zeros(3), True
+    return b, False
+
+
 def analyze(rec: ImuRecording, cfg: AnalysisConfig, keep_traces: bool = False,
             onset_index: int | None = None) -> list[SwingResult]:
     """Every motion after a still address gives one result (ok, or the reason it was rejected).
@@ -275,7 +288,7 @@ def _analyze_segment(rec, cfg, t, w, f, g_sat, g_bad, a_sat, s0, s1, m0, m1,
     # address window: up to 1 s of still data, ending 30 ms before the motion
     a1 = max(s0 + 3, s1 - int(0.03 * fs))
     a0 = max(s0, a1 - int(1.0 * fs))
-    b = w[a0:a1].mean(axis=0)
+    b, bias_zero = _address_bias(w[a0:a1], cfg)
     f0 = f[a0:a1].mean(axis=0)
     zA = f0 / np.linalg.norm(f0)                     # "up" in the address frame
     still_s = (s1 - s0) / fs
@@ -318,7 +331,7 @@ def _analyze_segment(rec, cfg, t, w, f, g_sat, g_bad, a_sat, s0, s1, m0, m1,
     w_perp = np.linalg.norm(wc - np.outer(roll_rate, s_ax), axis=1) / DEG
 
     res = SwingResult(ok=False)
-    res.frame = dict(a0=int(a0), a1=int(a1), i_end=int(i_end))
+    res.frame = dict(a0=int(a0), a1=int(a1), i_end=int(i_end), bias_zero=bool(bias_zero))
     # 4. events
     i_top = int(np.argmax(theta[: m1 - i0]))
     th_top = float(theta[i_top])
@@ -568,7 +581,7 @@ def club_trace(rec: ImuRecording, cfg: AnalysisConfig, res: SwingResult,
         return None
     a0, a1, i_end = fr["a0"], fr["a1"], fr["i_end"]
     t, w, f, *_ = _rates(rec, cfg)
-    b = w[a0:a1].mean(axis=0)
+    b = np.zeros(3) if fr.get("bias_zero") else w[a0:a1].mean(axis=0)   # as the analysis chose
     f0 = f[a0:a1].mean(axis=0)
     zA = f0 / np.linalg.norm(f0)
     R_cs = rec.R_cs_nominal

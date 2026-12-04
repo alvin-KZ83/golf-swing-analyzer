@@ -215,8 +215,9 @@ def test_page_functions_match_python(synthetic, tmp_path):
 
 @pytest.mark.skipif(not _has_playwright(), reason="node + playwright not installed")
 def test_page_with_fake_stick(synthetic, tmp_path):
-    """experiment.html in Chromium against a simulated stick on a fake serial port: connect, sets
-    the clock, lists, downloads all as a ZIP, deletes after a confirmation; no page errors."""
+    """experiment.html in Chromium against a simulated stick on a fake serial port: in Swing mode the
+    page says how to switch; in Experiment mode it connects, sets the clock, lists, downloads all
+    as a ZIP, deletes after a confirmation; no page errors."""
     data, text = synthetic
     (tmp_path / "t.gsx").write_bytes(data)
     (tmp_path / "t.txt").write_text(text)
@@ -227,7 +228,8 @@ def test_page_with_fake_stick(synthetic, tmp_path):
     print(json.dumps(res, indent=1)[:3000])
     assert "failure" not in res, res
     assert res["errors"] == []
-    assert res["commands"][:2] == ["exp info", res["commands"][1]] and res["commands"][1].startswith("exp time 20")
+    assert "Swing mode" in res["swingNotice"] and "side button" in res["swingNotice"]
+    assert res["commands"][:3] == ["exp info", "exp info", res["commands"][2]] and res["commands"][2].startswith("exp time 20")
     assert "exp ls" in res["commands"] and "exp get 7" in res["commands"] and "exp rm all" in res["commands"]
     assert "firmware 0.4.0-exp1" in res["info"] and "battery 88%" in res["info"]
     assert res["rows"][0][1:6] == ["#7", "2026-12-04 10:15:00", "5.0 s", "stop", "0.1 MB"]

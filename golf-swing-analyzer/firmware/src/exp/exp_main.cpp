@@ -1,5 +1,6 @@
-// GolfSense experiment recorder, Experiment step 1 (docs/10_experiment.md). StickS3 only,
-// PlatformIO env "sticks3_exp" (-DGS_EXPERIMENT); the normal sticks3 and p3 builds do not use it.
+// GolfSense experiment recorder, Experiment step 1 (docs/10_experiment.md): the Experiment mode of
+// the StickS3 firmware (app_mode.h; app_mode.cpp calls experimentSetup() / experimentLoop()). A
+// double press of KEY2 (the side key) while idle switches to the Swing mode. Not in the p3 build.
 //
 // Button A: the screen shows red, red, green; swing after the green; button A again ends the
 // recording (or the 20 s limit). No processing: every sensor reading is kept and saved to flash
@@ -9,6 +10,7 @@
 // times), BMI270 temperature (10 Hz), microphone (ES8311, 16 kHz, with block times), battery and
 // USB voltage, charging, battery % (2 Hz), ESP32-S3 chip temperature (1 Hz), the RTC date and
 // time at the start, button presses and releases, the countdown lights.
+// (Until 2026-12-04 a firmware of its own, env sticks3_exp, fw "0.4.0-exp1".)
 //
 // Tasks:
 //   imuTask  core 1, priority 5: FIFO every 4 ms, keys, slow sensors, the sequence. It owns the
@@ -16,7 +18,7 @@
 //   mic task M5Unified's capture task (core 0): onMicBlock() timestamps each block and queues
 //            the next one, into the recording or into scratch buffers when idle.
 //   loop()   core 1, low priority: screen, USB serial commands, saving.
-#if defined(GS_EXPERIMENT)
+#if !defined(GS_BOARD_P3)
 #include <Arduino.h>
 #include <ArduinoJson.h>
 #include <LittleFS.h>
@@ -29,12 +31,14 @@
 #include <atomic>
 
 #include "app_config.h"
+#include "app_mode.h"
+#include "double_click.h"
 #include "exp/exp_format.h"
 #include "imu_bmi270.h"
 
 namespace {
 
-constexpr const char* kFw = "0.4.0-exp1";
+constexpr const char* kFw = "0.4.0-exp2";  // exp2: the recorder inside the two-mode firmware
 constexpr uint32_t kMaxSeconds = 20;
 constexpr size_t kMaxFrames = 1600 * (kMaxSeconds + 1);
 constexpr size_t kMaxGaps = 256;
@@ -86,6 +90,7 @@ std::atomic<uint8_t> g_light{0};   // gsx::Sequencer::Light
 std::atomic<int64_t> g_t0{0}, g_tend{0};
 std::atomic<uint32_t> g_endcode{0};
 std::atomic<bool> g_save_req{false}, g_saved{false};
+std::atomic<bool> g_switch_req{false};  // KEY2 pressed twice while idle: to the Swing mode
 std::atomic<int> g_batt_pct{-1};
 std::atomic<int> g_batt_mv{0};
 char g_rtc_start[24] = "";         // imuTask writes at the press, loop reads after the stop
@@ -320,6 +325,7 @@ void imuTask(void*) {
   TickType_t last = xTaskGetTickCount();
   uint32_t tick = 0;
   bool a_down = false, b_down = false;
+  keys::DoubleClick b2;  // KEY2: a double press while idle switches to the Swing mode
   auto emit = [](int64_t t, uint32_t code, int32_t arg) { emitEvent(t, code, arg); };
   for (;;) {
     ++tick;
@@ -358,6 +364,9 @@ void imuTask(void*) {
         b_down = b;
         if (g_seq.capturing()) addEvent(t, b ? gsx::kBtnBDown : gsx::kBtnBUp, 0);
       }
+      if (b2.feed(millis(), M5.BtnB.wasClicked()) == keys::DoubleClick::Double &&
+          g_seq.state() == gsx::Sequencer::State::Idle)
+        g_switch_req = true;  // loop() switches (it owns the screen)
     }
     g_seq.tick(esp_timer_get_time(), emit);
     slowSensors(tick, g_seq.capturing());
@@ -591,7 +600,9 @@ void drawIdle() {
     c.drawString("A again: stop", 8, 86);
   }
   c.setTextColor(TFT_DARKGREY);
-  c.drawString("USB: download on a computer", 8, 112);
+  c.setFont(&fonts::Font2);
+  c.drawString("USB: download on a computer", 8, 104);
+  c.drawString("Side key twice: Swing mode", 8, 119);
   push();
 }
 
@@ -672,7 +683,7 @@ void printInfo() {
   Serial.printf("{\"t\":\"exp_info\",\"fw\":\"%s\",\"board\":\"%s\",\"imu_ok\":%s,\"mic_ok\":%s,\"fs_ok\":%s,"
                 "\"recs\":%d,\"next\":%d,\"free\":%lu,\"total\":%lu,\"rtc\":\"%s\",\"batt_mv\":%d,\"batt_pct\":%d,"
                 "\"mic_vol\":%u,\"red_ms\":%lu,\"gap_ms\":%lu,\"max_s\":%lu,\"state\":\"%s\",\"err\":\"%s\","
-                "\"reset\":\"%s\"}\n",
+                "\"reset\":\"%s\",\"mode\":\"experiment\"}\n",
                 kFw, app::kBoardName, g_imu_ok ? "true" : "false", g_mic_ok ? "true" : "false",
                 g_fs_ok ? "true" : "false", countRecordings(), g_next_id, static_cast<unsigned long>(freeBytes()),
                 static_cast<unsigned long>(g_fs_ok ? LittleFS.totalBytes() : 0), g_req_out, g_batt_mv.load(),
@@ -761,7 +772,8 @@ void removeRecordings(const char* arg) {
 
 void help() {
   Serial.println("exp: commands: exp info | exp ls | exp get <id> | exp rm <id|all> | exp time <YYYY-MM-DDTHH:MM:SS> |");
-  Serial.println("exp:   exp mic <0-255> (ES8311 ADC volume, 191 = 0 dB) | exp cd <red_ms> <gap_ms> <max_s> | regs");
+  Serial.println("exp:   exp mic <0-255> (ES8311 ADC volume, 191 = 0 dB) | exp cd <red_ms> <gap_ms> <max_s> | regs |");
+  Serial.println("exp:   mode swing (experiment mode; double-press the side key to switch)");
 }
 
 void command(char* line) {
@@ -799,6 +811,11 @@ void command(char* line) {
     g_prefs.putUInt("gap_ms", g_cfg.gap_ms);
     g_prefs.putUInt("max_ms", g_cfg.max_ms);
     Serial.printf("{\"t\":\"exp_cd\",\"red_ms\":%d,\"gap_ms\":%d,\"max_s\":%d}\n", r, gp, mx);
+  } else if (sscanf(line, "mode %15s", a) == 1) {
+    appmode::Mode m;
+    if (!appmode::parse(a, &m)) Serial.println("mode: swing | experiment");
+    else if (m == appmode::Mode::Experiment) Serial.println("mode: already in experiment mode");
+    else appmode::switchTo(m);  // idle, from loop()
   } else if (!strcmp(line, "regs")) {
     const bool ok = request(RRegs, nullptr);
     Serial.printf("regs %s (%s)\n", g_req_out, ok ? "ok" : "MISMATCH");
@@ -831,8 +848,8 @@ T* psram(size_t n) {
 
 }  // namespace
 
-// ------------------------------------------------------------------ Arduino
-void setup() {
+// ------------------------------------------------------------------ Arduino (Experiment mode)
+void experimentSetup() {
   auto cfg = M5.config();
   cfg.internal_mic = true;
   cfg.internal_spk = false;
@@ -900,8 +917,11 @@ void setup() {
   xTaskCreatePinnedToCore(imuTask, "imu", 6144, nullptr, 5, nullptr, 1);
 }
 
-void loop() {
+void experimentLoop() {
   serialCommands();
+  if (g_switch_req.exchange(false) && g_state.load() == static_cast<uint8_t>(gsx::Sequencer::State::Idle) &&
+      !g_save_req.load())
+    appmode::switchTo(appmode::Mode::Swing);
   if (g_save_req.exchange(false)) {
     const int id = g_next_id;
     drawSaving(id, 0);
@@ -929,4 +949,4 @@ void loop() {
   updateScreen();
   delay(10);
 }
-#endif  // GS_EXPERIMENT
+#endif  // !GS_BOARD_P3

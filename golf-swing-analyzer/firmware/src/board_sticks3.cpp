@@ -3,6 +3,7 @@
 #include <M5Unified.h>
 
 #include "board.h"
+#include "double_click.h"
 
 namespace board {
 
@@ -15,11 +16,14 @@ void begin() {
 }
 
 Keys pollKeys() {
+  static keys::DoubleClick b2;  // KEY2: a double press switches the mode (docs/03 §6)
   M5.update();
   Keys k;
   k.a_click = M5.BtnA.wasClicked();
   k.a_hold = M5.BtnA.wasHold();
-  k.b_click = M5.BtnB.wasClicked();
+  const int b = b2.feed(millis(), M5.BtnB.wasClicked());
+  k.b_click = b == keys::DoubleClick::Single;  // 0.5 s after the press, if no second press came
+  k.b_double = b == keys::DoubleClick::Double;
   k.b_hold = M5.BtnB.wasHold();
   return k;
 }

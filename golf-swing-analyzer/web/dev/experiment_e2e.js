@@ -3,7 +3,9 @@
 // (run by sim/tests/test_experiment.py; needs Node and Playwright):
 //   node experiment_e2e.js <file.gsx> <transfer.txt> <out dir>
 // The fake stick answers exp info / time / ls / get / rm like firmware/src/exp/exp_main.cpp and
-// sends the transfer text in odd-sized chunks. Prints a JSON result; the ZIP is saved in <out dir>.
+// sends the transfer text in odd-sized chunks. It starts in Swing mode (every exp command answers
+// {"t":"exp_mode"}, as firmware/src/main.cpp), then is switched to Experiment mode and connected
+// again. Prints a JSON result; the ZIP is saved in <out dir>.
 const fs = require('fs');
 const path = require('path');
 const { chromium } = require('playwright');
@@ -24,6 +26,7 @@ const { chromium } = require('playwright');
   await page.addInitScript(({ transfer, bytes }) => {
     const enc = new TextEncoder();
     let ctl = null;
+    window.__stickMode = 'swing';
     let files = [{ id: 7, name: 'r0007.gsx', bytes, dur_s: 5.0, rtc_start: '2026-12-04T10:15:00', end: 'stop' }];
     const out = (s) => {  // odd chunk sizes: lines split across reads
       const u = enc.encode(s);
@@ -31,6 +34,10 @@ const { chromium } = require('playwright');
     };
     const reply = (cmd) => {
       window.__cmd(cmd);
+      if (window.__stickMode === 'swing') {
+        if (cmd.startsWith('exp')) out(JSON.stringify({ t: 'exp_mode', mode: 'swing', msg: 'double-press the side key' }) + '\n');
+        return;
+      }
       if (cmd === 'exp info') out(JSON.stringify({ t: 'exp_info', fw: '0.4.0-exp1', board: 'StickS3', imu_ok: true, mic_ok: true, fs_ok: true, recs: files.length, next: 8, free: 5000000, total: 6000000, rtc: '2026-12-04T10:20:00', batt_mv: 4012, batt_pct: 88, mic_vol: 191, red_ms: 1000, gap_ms: 300, max_s: 20, state: 'idle', err: '', reset: 'power on' }) + '\n');
       else if (cmd.startsWith('exp time ')) out(JSON.stringify({ t: 'exp_time', ok: true, rtc: cmd.slice(9) }) + '\n');
       else if (cmd === 'exp ls') out('exp: a log line\r\n' + JSON.stringify({ t: 'exp_ls', files, free: 5000000, total: 6000000 }) + '\r\n');
@@ -38,7 +45,7 @@ const { chromium } = require('playwright');
       else if (cmd.startsWith('exp rm ')) { const n = files.length; files = []; out(JSON.stringify({ t: 'exp_rm', removed: n, free: 5900000 }) + '\n'); }
       else out('exp: commands: ...\n');
     };
-    const port = {
+    const makePort = () => ({  // a new one per connection (a cancelled stream cannot be read again)
       readable: new ReadableStream({ start(c) { ctl = c; } }),
       writable: new WritableStream({
         buf: '',
@@ -51,13 +58,18 @@ const { chromium } = require('playwright');
       open: async () => {},
       close: async () => {},
       setSignals: async () => {},
-    };
-    Object.defineProperty(Navigator.prototype, 'serial', { configurable: true, get: () => ({ requestPort: async () => port }) });
+    });
+    Object.defineProperty(Navigator.prototype, 'serial', { configurable: true, get: () => ({ requestPort: async () => makePort() }) });
   }, { transfer, bytes });
 
   const res = { errors };
   try {
     await page.goto(page_url);
+    await page.click('#btnConnect');  // the stick is in Swing mode
+    await page.waitForFunction(() => /Swing mode/.test(document.getElementById('state').textContent), null, { timeout: 10000 });
+    res.swingNotice = await page.textContent('#state');
+    await page.click('#btnConnect');  // Disconnect
+    await page.evaluate(() => { window.__stickMode = 'experiment'; });  // the side key, pressed twice
     await page.click('#btnConnect');
     await page.waitForSelector('#recBody tr', { timeout: 10000 });
     res.info = await page.textContent('#info');

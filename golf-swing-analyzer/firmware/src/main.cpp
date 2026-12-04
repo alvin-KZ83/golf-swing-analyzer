@@ -10,6 +10,8 @@
 //                flash log + BLE + screen. StickS3: every window gets a schema-2 record;
 //                windows without a swing are sent as {"t":"reject"} with the reason.
 //   loop()       core 1, low priority: buttons, BLE commands, calibration, screen.
+// StickS3: this is the Swing mode of the two-mode firmware (app_mode.h): app_mode.cpp calls
+// swingSetup() / swingLoop(); a double press of KEY2 switches to the Experiment mode.
 #include <Arduino.h>
 #include <ArduinoJson.h>
 
@@ -33,6 +35,7 @@
 #include <esp_system.h>
 #include <esp_timer.h>
 
+#include "app_mode.h"
 #include "bench_dump.h"
 #include "lifecycle.h"
 #define GS_P0 1
@@ -129,7 +132,7 @@ char g_name[24] = "GolfSense";
 
 // buttons (read in imuTask, handled in loop)
 std::atomic<uint8_t> g_btn{0};
-constexpr uint8_t BTN_A_CLICK = 1, BTN_A_HOLD = 2, BTN_B_CLICK = 4, BTN_B_HOLD = 8;
+constexpr uint8_t BTN_A_CLICK = 1, BTN_A_HOLD = 2, BTN_B_CLICK = 4, BTN_B_HOLD = 8, BTN_B_DOUBLE = 16;
 
 // mount calibration (SR-9): 0 idle, 1 pose-1 collecting, 2 pose-1 done,
 // 3 pose-2 collecting, 4 both done (loop computes and stores)
@@ -565,6 +568,9 @@ void imuTask(void*) {
       if (k.a_hold) b |= BTN_A_HOLD;
       if (k.b_click) b |= BTN_B_CLICK;
       if (k.b_hold) b |= BTN_B_HOLD;
+#if GS_P0
+      if (k.b_double) b |= BTN_B_DOUBLE;
+#endif
       if (b) {
         g_btn |= b;
         g_activity_ms = millis();
@@ -1109,8 +1115,11 @@ void handleCommand(const char* text) {
 //   bench <hz> <seconds>   bench run at 200 / 400 / 800 / 1600 Hz for 1-60 s, then a dump
 //   rec <seconds>          manual recording, 1-8 s plus the 1.5 s pre-roll (docs/09 §5 B)
 //   regs                   the last register readback
+//   mode experiment        switch to the Experiment mode (restarts; as a double press of KEY2)
+//   exp ...                (the download page) -> {"t":"exp_mode"}: recordings need Experiment mode
 void serialHelp() {
-  Serial.println("commands: bench <hz 200|400|800|1600> <seconds 1-60> | rec <seconds 1-8> | regs | help");
+  Serial.println("commands: bench <hz 200|400|800|1600> <seconds 1-60> | rec <seconds 1-8> | regs |");
+  Serial.println("          mode experiment | help   (swing mode; double-press the side key to switch)");
 }
 
 void startBench(int hz, double secs) {
@@ -1192,6 +1201,15 @@ void serialCommands() {
       g_imu.configString(regs, sizeof regs);
       Serial.printf("regs %s (%s, INTERNAL_STATUS %u, %d Hz)\n", regs, g_imu.configOk() ? "ok" : "MISMATCH",
                     static_cast<unsigned>(g_imu.initStatus()), g_imu.odrHz());
+    } else if (!strncmp(line, "mode ", 5)) {
+      appmode::Mode m;
+      if (!appmode::parse(line + 5, &m)) Serial.println("mode: swing | experiment");
+      else if (m == appmode::Mode::Swing) Serial.println("mode: already in swing mode");
+      else appmode::switchTo(m);  // from loop(): the screen is free
+    } else if (!strncmp(line, "exp ", 4) || !strcmp(line, "exp")) {
+      // the download page (web/experiment.html): the recordings are served in Experiment mode
+      Serial.println("{\"t\":\"exp_mode\",\"mode\":\"swing\",\"msg\":\"double-press the side key "
+                     "(or send 'mode experiment') to switch to Experiment mode\"}");
     } else if (line[0]) {
       serialHelp();
     }
@@ -1211,7 +1229,13 @@ void showError(const char* l1, const char* l2) {
 }  // namespace
 
 // ------------------------------------------------------------------ Arduino
+// StickS3: app_mode.cpp's setup()/loop() call swingSetup()/swingLoop() in Swing mode. The product
+// board has the swing mode only: these are its setup()/loop().
+#if GS_P0
+void swingSetup() {
+#else
 void setup() {
+#endif
   board::begin();  // StickS3: M5.begin() (also uploads the BMI270 blob); P3: display, keys, ADC
   Serial.begin(115200);
   g_set_mtx = xSemaphoreCreateMutex();
@@ -1221,6 +1245,7 @@ void setup() {
   ui::begin();
 
 #if GS_P0
+  appmode::splash("Swing mode", "Starting...");  // until the first frame (storage, IMU, BLE)
   Serial.printf("reset reason: %s\n", resetReasonName());
 #endif
   if (!store::begin()) Serial.println("LittleFS mount failed");
@@ -1281,7 +1306,11 @@ void setup() {
   updateHeader();
 }
 
+#if GS_P0
+void swingLoop() {
+#else
 void loop() {
+#endif
   if (!g_an || g_view.screen == ui::Screen::Error) {
     delay(100);
     return;
@@ -1310,6 +1339,9 @@ void loop() {
 #endif
   // buttons (docs/03_interfaces.md section 6)
   uint8_t b = g_btn.exchange(0);
+#if GS_P0
+  if (b & BTN_B_DOUBLE) appmode::switchTo(appmode::Mode::Experiment);  // KEY2 twice (app_mode.h)
+#endif
   // self-check question open: front key = good, side key = off (not club / screen)
   xSemaphoreTake(g_view_mtx, portMAX_DELAY);
   if (g_prompt.active) {

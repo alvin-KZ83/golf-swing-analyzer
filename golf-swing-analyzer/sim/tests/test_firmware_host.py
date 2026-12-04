@@ -47,6 +47,15 @@ def test_bmi270_fifo_and_bench_dump():
     assert "ALL PASS" in r.stdout
 
 
+def test_side_key_double_press():
+    """StickS3 KEY2 single press vs double press (firmware/src/double_click.h, docs/03 §6): a double
+    press switches between Swing and Experiment mode; a single press acts after the window."""
+    r = _build_and_run("keys_test", [FW / "test_host" / "keys_test.cpp"])
+    print(r.stdout)
+    assert r.returncode == 0, r.stdout
+    assert "ALL PASS" in r.stdout
+
+
 def test_lifecycle_cpp_matches_python():
     """C++ lifecycle detector (firmware/lib/swing_core/lifecycle.*) against the Python reference
     on every scenario of test_lifecycle.py: window bounds and classes exact, the schema-2 record

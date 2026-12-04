@@ -1,6 +1,7 @@
 'use strict';
 // Experiment step 1 download page (experiment.html, docs/10_experiment.md).
-// Talks to the StickS3 experiment build (firmware env sticks3_exp) over USB with Web Serial
+// Talks to the StickS3 firmware in Experiment mode (env sticks3; a double press of the side key
+// switches between Swing and Experiment mode, docs/03 §6.1) over USB with Web Serial
 // (desktop Chrome or Edge): sets the stick's clock, lists the recordings, downloads them with
 // "exp get <id>" (base64 lines + CRC-32) and saves one ZIP with, per recording:
 //   rNNNN.gsx         everything the stick recorded (read by sim/exp_report.py)
@@ -414,7 +415,8 @@
     await writer.write(new TextEncoder().encode(cmd + '\n'));
   }
 
-  // send cmd and wait for the JSON reply {"t": want} (or exp_busy / exp_err)
+  // send cmd and wait for the JSON reply {"t": want} (or exp_busy / exp_err / exp_mode: the stick is
+  // in Swing mode)
   function ask(cmd, want, ms) {
     return new Promise((resolve, reject) => {
       const done = (fn, v) => { clearTimeout(timer); listeners.delete(f); fn(v); };
@@ -425,6 +427,7 @@
         if (j.t === want) done(resolve, j);
         else if (j.t === 'exp_busy') done(reject, new Error('busy'));
         else if (j.t === 'exp_err') done(reject, new Error(j.msg || 'error'));
+        else if (j.t === 'exp_mode') done(reject, Object.assign(new Error('swing mode'), { swingMode: true }));
       };
       const timer = setTimeout(() => done(reject, new Error(`no answer to "${cmd}"`)), ms || 4000);
       listeners.add(f);
@@ -551,7 +554,13 @@
         log(t.ok ? `clock set: ${t.rtc}` : 'could not set the clock');
       }
     } catch (e) {
-      say('The stick does not answer. Is the experiment firmware on it (docs/10_experiment.md)? ' + e.message, 'bad');
+      if (e.swingMode) {
+        say('The stick is in Swing mode. Double-press its side button (the larger one, opposite the power button) ' +
+            'to switch to Experiment mode, then press Disconnect and Connect again.', 'bad');
+      } else {
+        say('The stick does not answer. Is the GolfSense firmware on it, in Experiment mode (double-press the side ' +
+            'button; docs/10_experiment.md)? ' + e.message, 'bad');
+      }
       renderList();
       return;
     }

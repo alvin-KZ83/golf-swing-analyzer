@@ -17,6 +17,9 @@ namespace board {
 
 struct Keys {
   bool a_click = false, a_hold = false, b_click = false, b_hold = false;
+#if !defined(GS_BOARD_P3)
+  bool b_double = false;  // StickS3: KEY2 pressed twice (b_click then waits for the second press)
+#endif
 };
 
 void begin();                 // power, display, keys; call before ui::begin()

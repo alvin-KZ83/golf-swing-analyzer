@@ -1,0 +1,12 @@
+# StickS3 two-mode firmware (env sticks3; Swing + Experiment mode, src/app_mode.h): one 2 MB app,
+# ~6 MB LittleFS shared by the swing log and the experiment recordings. The same layout as the
+# Experiment step 1 recorder (env sticks3_exp until 2026-12-04), so flashing over it keeps the
+# recordings. Same offsets as default_8MB.csv up to app0, so the merged image layout
+# (0x0 / 0x8000 / 0xe000 / 0x10000) is unchanged. Coming from an older normal firmware
+# (default_8MB.csv), the storage is formatted once at the first start (swing log and settings).
+# Name,   Type, SubType, Offset,  Size, Flags
+nvs,      data, nvs,     0x9000,  0x5000,
+otadata,  data, ota,     0xe000,  0x2000,
+app0,     app,  ota_0,   0x10000, 0x200000,
+spiffs,   data, spiffs,  0x210000,0x5E0000,
+coredump, data, coredump,0x7F0000,0x10000,

@@ -1,9 +1,0 @@
-# Experiment recorder (env sticks3_exp, docs/10_experiment.md): one 2 MB app, ~6 MB LittleFS
-# for the recordings. Same offsets as default_8MB.csv up to app0, so the merged image layout
-# (0x0 / 0x8000 / 0xe000 / 0x10000) is unchanged. Flashing it erases the normal firmware's swing log.
-# Name,   Type, SubType, Offset,  Size, Flags
-nvs,      data, nvs,     0x9000,  0x5000,
-otadata,  data, ota,     0xe000,  0x2000,
-app0,     app,  ota_0,   0x10000, 0x200000,
-spiffs,   data, spiffs,  0x210000,0x5E0000,
-coredump, data, coredump,0x7F0000,0x10000,

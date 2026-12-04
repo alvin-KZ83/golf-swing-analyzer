@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>GolfSense · Experiment recordings</title>
+  <meta name="description" content="Download the StickS3 experiment recordings over USB">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="style.css">
+  <style>
+    .notice.good { color: var(--good-text); }
+    .notice.warn { color: var(--ink); font-weight: 600; }
+    .notice.bad { color: var(--critical); font-weight: 600; }
+    #progress { width: 100%; height: 10px; }
+    #recTable td:first-child, #recTable th:first-child { width: 28px; }
+    #recTable td:nth-child(2), #recTable th:nth-child(2) { text-align: left; }
+    details summary { cursor: pointer; color: var(--ink-2); font-size: 0.9rem; }
+  </style>
+</head>
+<body>
+  <header class="top">
+    <div class="brand">GolfSense · Experiment</div>
+    <span id="conn" class="chip"><span class="dot"></span><span id="connText">Not connected</span></span>
+    <button id="btnConnect" class="primary">Connect the stick (USB)</button>
+  </header>
+
+  <main id="expApp">
+    <section class="card">
+      <h2>Experiment step 1: raw recordings</h2>
+      <p class="sub">For the StickS3 with the experiment firmware (docs/10_experiment.md). Use Chrome or Edge on a computer.</p>
+      <ol class="steps">
+        <li>Plug the stick into the computer with a USB-C data cable.</li>
+        <li>Press <b>Connect the stick (USB)</b> and pick the port (often “USB JTAG/serial debug unit”). The page sets the stick’s clock.</li>
+        <li><b>Download all</b> saves one ZIP with every recording: the raw file, CSV tables, the sound as WAV, and the settings.</li>
+        <li>After checking the ZIP, you can delete the recordings from the stick to free space.</li>
+      </ol>
+      <p class="notice" id="info"></p>
+      <p class="notice" id="state" role="status" aria-live="polite">Not connected.</p>
+      <progress id="progress" max="1" value="0" hidden></progress>
+    </section>
+
+    <section class="card">
+      <h2>Recordings on the stick</h2>
+      <div class="table-wrap">
+        <table id="recTable">
+          <thead><tr><th></th><th>#</th><th>Recorded</th><th>Length</th><th>Ended by</th><th>Size</th><th></th></tr></thead>
+          <tbody id="recBody"></tbody>
+        </table>
+      </div>
+      <p class="notice" id="recEmpty">No recordings listed.</p>
+      <div class="row">
+        <button id="btnAll" class="primary" disabled>Download all (ZIP)</button>
+        <button id="btnSel" disabled>Download selected</button>
+        <button id="btnRefresh" disabled>Refresh</button>
+        <button id="btnDel" disabled>Delete selected…</button>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>Convert saved .gsx files</h2>
+      <p class="sub">Turn .gsx files you already have into the same ZIP (no stick needed).</p>
+      <input type="file" id="fileIn" accept=".gsx" multiple aria-label="Choose .gsx files">
+    </section>
+
+    <section class="card">
+      <details>
+        <summary>USB log</summary>
+        <pre id="log"></pre>
+      </details>
+      <p class="sub"><a href="index.html">Back to the GolfSense app</a></p>
+    </section>
+  </main>
+
+  <script src="raw_export.js"></script>
+  <script src="experiment.js"></script>
+</body>
+</html>

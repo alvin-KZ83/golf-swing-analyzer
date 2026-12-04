@@ -53,6 +53,8 @@ Web Bluetooth only works on a secure page (https), or on `localhost`. Options:
 | `feedback.js` | Zone logic (coverage zones, one cue per swing). Twin of `firmware/lib/swing_core/feedback.cpp` |
 | `demo_history.json`, `demo_swings.json` | Simulated swings for the demo (`sim/export_progress.py`, `sim/export_demo.py`) |
 | `sw.js`, `manifest.webmanifest`, `icon.svg` | Offline install |
+| `experiment.html`, `experiment.js` | Experiment step 1: download the StickS3 experiment recordings over USB (Web Serial, desktop Chrome/Edge) as a ZIP: `.gsx`, IMU CSV, the brief's raw CSV, mic WAV, events, slow sensors, metadata (docs/10_experiment.md). Twin reader of `sim/swingsim/gsx.py` |
+| `dev/experiment_e2e.js` | Browser test of `experiment.html` with a simulated stick on a fake serial port (run by `sim/tests/test_experiment.py`) |
 | `dev/tests.html` | Browser checks: UX-3 on the learner population, JS = C++, contrast, DOM, timing |
 | `dev/device.html`, `dev/device_ui.js` | Pixel-exact StickS3 screen mock and its checks (twin of `firmware/src/ui.cpp`) |
 | `dev/make_fonts.py` → `dev/m5fonts.json` | M5GFX glyphs for the mock (also writes the host font metrics for `ui.cpp`) |

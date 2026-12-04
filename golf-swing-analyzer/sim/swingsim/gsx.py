@@ -285,3 +285,26 @@ def parse_transfer(text: str) -> list[Transfer]:
     if cur is not None:
         raise ValueError(f"file {cur['name']}: transfer incomplete (no exp_end)")
     return out
+
+
+def write(meta: dict, imu=None, gaps=None, polls=None, mic=None, mic_blocks=None, slow=None, events=None,
+          extra: dict | None = None) -> bytes:
+    """A .gsx file in the firmware's section order (for synthetic recordings in tests and
+    studies; the stick writes its own with firmware/src/exp/exp_format.h)."""
+    def sec(tag: str, payload: bytes) -> bytes:
+        return tag.encode("ascii") + struct.pack("<I", len(payload)) + payload
+
+    def rec(arr, dt) -> bytes:
+        return np.asarray(arr, dtype=dt).tobytes() if arr is not None else b""
+
+    out = [MAGIC, sec("META", json.dumps(meta, separators=(",", ":")).encode("utf-8"))]
+    out.append(sec("IMUS", np.asarray(imu if imu is not None else np.zeros((0, 6)), dtype="<i2").tobytes()))
+    out.append(sec("IMUK", rec(gaps, GAP)))
+    out.append(sec("POLL", rec(polls, POLL)))
+    out.append(sec("MICS", np.asarray(mic if mic is not None else [], dtype="<i2").tobytes()))
+    out.append(sec("MICT", rec(mic_blocks, MIC_CHUNK)))
+    out.append(sec("SLOW", rec(slow, SLOW)))
+    out.append(sec("EVNT", rec(events, EVENT)))
+    for tag, payload in (extra or {}).items():
+        out.append(sec(tag, payload))
+    return b"".join(out)

@@ -235,3 +235,134 @@ def test_page_with_fake_stick(synthetic, tmp_path):
     assert res["zipName"].startswith("golfsense_experiment_") and res["zipName"].endswith(".zip")
     assert "Delete 1 recording" in res["dialog"] and "0 recordings on the stick" in res["stateAfterDelete"]
     _check_zip((tmp_path / "download.zip").read_bytes(), data)
+
+
+# ---------------------------------------------------------------- the report (sim/exp_report.py)
+def synthetic_session(seed=5, sound_delay_ms=3.0, click_delay_ms=1.0, imu_hz=1598.7, mic_hz=16003.0):
+    """SYNTHETIC recording as the experiment firmware would write it: a simulated driver swing
+    (swingsim) after a still countdown, the start and stop presses as accelerometer jolts and mic
+    clicks, the impact as a mic crack sound_delay_ms after the IMU's jolt, a downswing whoosh 20 dB
+    over the floor, one FIFO gap of 3 frames at address, IMU and mic clocks off nominal.
+    Returns (gsx bytes, truth dict)."""
+    import exp_report as er
+    from swingsim.config import BMI270_CRT, MOUNTS, SensorSetup
+    from swingsim.imu import simulate_imu
+    from swingsim.kinematics import simulate_swing
+    from swingsim.scenarios import golfer_swing, jitter
+
+    rng = np.random.default_rng(seed)
+    setup = SensorSetup(imu=BMI270_CRT, odr_hz=1600, mount=MOUNTS["shaft60"], mount_cal_residual_deg=0.7)
+    sim = simulate_imu(simulate_swing(jitter(golfer_swing("male_avg", "driver"), rng), setup.mount, seed=seed),
+                       setup, seed=seed + 1)
+    swing = np.column_stack([sim.gyro, sim.acc]).astype(float)
+    pre, post = int(4.6 * imu_hz), int(1.2 * imu_hz)
+    raw = np.vstack([np.tile(swing[0], (pre, 1)) + rng.normal(0, 3, (pre, 6)), swing,
+                     np.tile(swing[-1], (post, 1)) + rng.normal(0, 3, (post, 6))])
+    n = len(raw)
+    T0 = 10_000_000.0          # the start press (esp_timer us)
+    k0, gap_at, lost = 70_000, 2000, 3
+    k = k0 + np.arange(n) + np.where(np.arange(n) >= gap_at, lost, 0)
+    t_imu = T0 + 2000 + (k - k0) * 1e6 / imu_hz    # true sample times
+    i_stop = n - int(0.4 * imu_hz)
+    t_stop = t_imu[i_stop]
+    for i_p in (int(0.05 * imu_hz), i_stop):      # button presses: a short jolt on the stick's y axis
+        raw[i_p:i_p + 8, 4] += 0.6 * 2048 * np.exp(-np.arange(8) / 2.0)
+    raw = np.clip(np.round(raw), -32768, 32767).astype(np.int16)
+    t_rel = (t_imu - T0) / 1e6
+    jerk = er.jerk_g_per_ms(raw[:, 3:] / 2048.0, t_rel)
+    s = slice(pre, pre + len(swing))
+    i_jolt = pre + int(np.argmax(jerk[s]))
+    # FIFO reads every ~4 ms, stamped 0.1-1.5 ms after the newest frame they hold
+    polls, last = [], -1
+    reads = np.arange(T0, t_imu[-1] + 4000, 4000.0)
+    for p in reads + rng.uniform(0, 300, len(reads)):
+        ready = np.flatnonzero(t_imu + 100 <= p)
+        if not len(ready):
+            continue
+        i = int(ready[-1])
+        polls.append((p + rng.uniform(0, 1400), int(k[i]), 13 * (i - last), i - last))
+        last = i
+    # microphone: starts 15 ms after the press
+    t_mic0 = T0 + 15_000
+    nm = int((t_stop - t_mic0) / 1e6 * mic_hz) + int(0.3 * mic_hz)
+    tm = t_mic0 + np.arange(nm) * 1e6 / mic_hz
+    x = rng.normal(0, 40, nm)
+    from swingsim.analysis import AnalysisConfig, analyze
+    from swingsim.config import CLUBS
+    ok = [r for r in analyze(sim, AnalysisConfig.for_mode(CLUBS["driver"], MOUNTS["shaft60"])) if r.ok]
+    top_i = pre + int(round(ok[0].events["t_top"] * sim.fs))
+    t_top = t_imu[top_i]
+    down = (tm >= t_top) & (tm < t_imu[i_jolt])
+    x[down] += rng.normal(0, 400, int(down.sum()))
+    for t_ev, delay, amp, f, tau in ((t_imu[i_jolt], sound_delay_ms, 20000, 3200, 3e-3),
+                                     (t_imu[i_stop], click_delay_ms, 6000, 1500, 2e-3)):
+        u = (tm - (t_ev + delay * 1000)) / 1e6
+        on = u >= 0
+        x[on] += amp * np.sin(2 * np.pi * f * u[on]) * np.exp(-u[on] / tau)
+    mic = np.clip(np.round(x), -32752, 32751).astype(np.int16)
+    blocks = [(tm[e - 1] + rng.uniform(100, 900), e, 1 if e == 256 else 0) for e in range(256, nm + 1, 256)]
+    mic = mic[: blocks[-1][1]]
+    slow = [(T0 + 100_000 * j, 1, 31.0 + 0.001 * j) for j in range(int((t_stop - T0) / 100_000))]
+    slow += [(T0 + 500_000 * j, 3, 4012.0 - j) for j in range(int((t_stop - T0) / 500_000))]
+    ev = [(T0, 1, 0), (T0, 10, 0), (T0, 2, 1), (T0 + 90_000, 11, 0), (T0 + 1_000_000, 3, 1), (T0 + 1_300_000, 2, 2),
+          (T0 + 2_300_000, 3, 2), (T0 + 2_600_000, 4, 0), (t_stop, 10, 0), (t_stop, 5, 0)]
+    meta = dict(format="gsx", v=1, rec=seed, fw="0.4.0-exp1", t0_us=T0, t_end_us=t_stop, dur_s=round((t_stop - T0) / 1e6, 2),
+                end="stop", rtc_start="2026-12-04T10:15:00",
+                imu=dict(odr_hz=1600, lsb_per_dps=16.384, lsb_per_g=2048, range_dps=2000, range_g=16, cfg_ok=True),
+                mic=dict(rate_hz=16000, adc_vol_db=0.0, gain=1, clip_hi=32751, clip_lo=-32752),
+                slow=dict(kinds={str(c): nme for c, nme in gsx.SLOW_NAMES.items()}),
+                events=dict(codes={str(c): nme for c, nme in gsx.EVENT_NAMES.items()}))
+    data = gsx.write(meta, imu=raw, gaps=[(0, k0, 0, 0), (gap_at, int(k[gap_at]), lost, 0)], polls=polls, mic=mic,
+                     mic_blocks=blocks, slow=slow, events=ev)
+    truth = dict(t_jolt=(t_imu[i_jolt] - T0) / 1e6, t_stop=(t_stop - T0) / 1e6, t_top=(t_top - T0) / 1e6,
+                 tempo=ok[0].metrics["tempo_ratio"], acc0_norm=float(np.linalg.norm(swing[0, 3:]) / 2048))
+    return data, truth
+
+
+def test_report_on_synthetic_session(tmp_path):
+    """SYNTHETIC: exp_report recovers the clocks, the address stillness, the swing, the sound delay
+    at impact, the click delay at the stop press, the whoosh, and writes the report and figures."""
+    import exp_report as er
+    data, truth = synthetic_session()
+    st, _ = er.analyse("r0005.gsx", data)
+    assert st["imu"]["rate_hz"] == pytest.approx(1598.7, abs=0.05)
+    assert st["mic"]["rate_hz"] == pytest.approx(16003.0, abs=0.5)
+    assert st["imu"]["lost"] == 3 and st["imu"]["gaps"] == 1
+    ad = st["address"]
+    assert ad["still"] and ad["acc_norm_g"] == pytest.approx(truth["acc0_norm"], abs=0.002)  # sim offsets: not 1 g
+    assert all(0.1 < v < 0.3 for v in ad["gyro_noise_dps"])  # 3 counts = 0.18 deg/s
+    a = st["analysis"]
+    assert a["found"], a
+    assert a["metrics"]["tempo_ratio"] == pytest.approx(truth["tempo"], rel=0.01)
+    assert a["events_s"]["t_top"] == pytest.approx(truth["t_top"], abs=0.003)
+    assert st["swing"]["impact_jolt_t_s"] == pytest.approx(truth["t_jolt"], abs=0.0015)
+    mc = st["mic"]
+    assert mc["clipped"] == 0 and mc["floor_dbfs"] == pytest.approx(20 * np.log10(40 / 32768), abs=1.0)
+    assert mc["downswing_above_floor_db"] == pytest.approx(20.0, abs=2.0)
+    assert mc["impact"]["minus_imu_jolt_ms"] == pytest.approx(3.0, abs=1.0)
+    assert mc["impact"]["main_freq_hz"] == pytest.approx(3200, abs=100)
+    sp = st["stop_press"]
+    assert sp["button_t_s"] == pytest.approx(truth["t_stop"], abs=1e-4)
+    assert sp["imu_jolt_t_s"] == pytest.approx(truth["t_stop"], abs=0.0015)
+    assert sp["mic_minus_imu_ms"] == pytest.approx(1.0, abs=1.0)
+    assert st["slow"]["imu_temp_c"]["first"] == pytest.approx(31.0) and st["slow"]["battery_mv"]["first"] == 4012.0
+
+    # the CLI on the download ZIP (two recordings): report, summary, figures
+    d2, _ = synthetic_session(seed=6, sound_delay_ms=2.0)
+    zp = tmp_path / "golfsense_experiment.zip"
+    with zipfile.ZipFile(zp, "w") as z:
+        z.writestr("README.txt", "synthetic")
+        z.writestr("r0005/r0005.gsx", data)
+        z.writestr("r0006/r0006.gsx", d2)
+        z.writestr("r0006/r0006_imu.csv", "not read")
+    out = tmp_path / "rep"
+    assert er.main([str(zp), "--out", str(out)]) == 0
+    md = (out / "report.md").read_text()
+    assert "## Summary" in md and "## r0005.gsx" in md and "## r0006.gsx" in md
+    summ = json.loads((out / "summary.json").read_text())
+    assert [s["rec"] for s in summ] == [5, 6]
+    assert summ[1]["mic"]["impact"]["minus_imu_jolt_ms"] == pytest.approx(2.0, abs=1.0)
+    pytest.importorskip("matplotlib")
+    for stem in ("r0005", "r0006"):
+        assert (out / f"{stem}_overview.png").stat().st_size > 20000
+        assert (out / f"{stem}_timing.png").stat().st_size > 10000

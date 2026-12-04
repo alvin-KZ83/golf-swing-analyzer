@@ -1,6 +1,6 @@
 # Work log: the hand-off file (rules in CLAUDE.md)
 
-Updated: 2026-12-04, cloud session. **Current task: Experiment step 1, the raw-recording
+Updated: 2026-12-04 (E1-1..E1-4 done; next E1-5), cloud session. **Current task: Experiment step 1, the raw-recording
 experiment (the user's restart, 2026-12-03/04).** The user's words: "I asked you to do too many
 things at a very early stage … restart (do not remove everything we've done, use them as context)
 and redefine the steps of my experiment":
@@ -28,10 +28,10 @@ temperature; ES8311 codec + MEMS mic (M5.Mic, I2S1: MCK 18, BCK 17, WS 15, DIN 1
   address data) to the stop press (cap 20 s); PSRAM buffers; save to LittleFS ("Saving…").
   Mic: magnification 1, ADC volume 0 dB (M5Unified sets +32 dB and x16 for voice: the impact
   would clip). Slow sensors in META. Normal `sticks3` and `p3` builds unchanged.
-- [ ] E1-3 Download page `web/experiment.html` (desktop Chrome/Edge, Web Serial): connect, set the
+- [x] E1-3 (`10dc8e4`) Download page `web/experiment.html` (desktop Chrome/Edge, Web Serial): connect, set the
   stick's clock, list, download all as ZIP (.gsx + IMU CSV + mic WAV + meta JSON), delete. Tested
   with a fake serial port in Playwright.
-- [ ] E1-4 Analysis `sim/exp_report.py`: per recording, aligned plots (accel, gyro, mic, temps,
+- [x] E1-4 (next commit; pytest 115 passed) Analysis `sim/exp_report.py`: per recording, aligned plots (accel, gyro, mic, temps,
   events), per-sensor tables (rates, noise and bias at address, peaks, clipping, mic level, impact
   sound vs accel jolt, mic/IMU time offset from the button clicks). Tested on a synthetic
   recording from the simulator.

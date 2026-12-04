@@ -6,6 +6,7 @@ over **Bluetooth LE**. One source tree builds for two boards:
 | PlatformIO env | Board | IMU | Flash / static RAM |
 |----------------|-------|-----|--------------------|
 | `sticks3` (default) | M5Stack StickS3 (development) | BMI270 at 1.6 kHz, I2C | 957.2 kB / 42.6 kB |
+| `sticks3_exp` | StickS3, **Experiment step 1** (`docs/10_experiment.md`): raw recordings of every sensor, no BLE or analysis, own flash layout (`partitions_exp.csv`) | BMI270 at 1.6 kHz + microphone 16 kHz | 693.9 kB / 27.7 kB |
 | `p3` | GolfSense product board (`docs/05_product_design.md`, netlist `hw/design.py`) | LSM6DSV320X at 1.92 kHz, SPI (8 MHz; 10 MHz max per DS14623) | 768.1 kB / 34.6 kB |
 
 Board differences live in `src/board.h` (`board_sticks3.cpp`, `board_p3.cpp`),
@@ -45,6 +46,14 @@ Board differences live in `src/board.h` (`board_sticks3.cpp`, `board_p3.cpp`),
   club's orientation trace (`{"t":"trace"}`, docs/03 §5.2; `Analyzer::clubTrace`, checked against
   Python by `sim/compare_lifecycle.py`). The app draws it under the swing result.
 
+* **Experiment step 1 (2026-12-04, StickS3 only; `docs/10_experiment.md`): builds, not yet run on
+  the stick.** `src/exp/exp_main.cpp` (env `sticks3_exp`, `GS_EXPERIMENT`) replaces `main.cpp`:
+  button A starts a red/red/green countdown and records the BMI270 FIFO, the microphone
+  (M5.Mic at unity gain, codec ADC 0 dB), IMU and chip temperature, battery, VBUS, charging and
+  button events until A again (20 s cap), then saves `/rNNNN.gsx` on LittleFS. Format, transfer
+  framing and the countdown sequencer: `src/exp/exp_format.h` (host test `test_host/exp_test.cpp`).
+  The other builds are unchanged (the BMI270 driver gained `readTemperature()`).
+
 ## Build and flash
 First time with a StickS3: follow [docs/08_bringup.md](../docs/08_bringup.md) (flashing from Chrome
 without PlatformIO, the app, the first checks).
@@ -54,6 +63,7 @@ pip install platformio
 cd firmware
 pio run                 # build the StickS3 firmware
 pio run -e p3           # build the product-board firmware
+pio run -e sticks3_exp  # build the Experiment step 1 recorder (docs/10_experiment.md)
 pio run -t upload       # flash over USB-C (hold the power key until the green LED blinks for download mode, if needed)
 pio device monitor      # serial log at 115200
 ```

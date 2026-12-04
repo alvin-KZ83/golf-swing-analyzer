@@ -837,6 +837,7 @@ void setup() {
   cfg.internal_mic = true;
   cfg.internal_spk = false;
   M5.begin(cfg);  // also uploads the BMI270 configuration blob
+  Serial.setTxBufferSize(4096);  // before begin (HWCDC default 256 B): faster "exp get" transfers
   Serial.begin(115200);
   M5.Display.setRotation(1);
   M5.Display.setBrightness(120);

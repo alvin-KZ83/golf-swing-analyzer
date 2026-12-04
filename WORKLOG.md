@@ -1,12 +1,45 @@
 # Work log: the hand-off file (rules in CLAUDE.md)
 
-Updated: 2026-12-03, cloud session. **Current task: none running. The 3D view of the swing (docs/09
-step F) is done and a new bin with it and the reset fix was sent; waiting on the user's test.**
-The user's requests (2026-12-03): "I want the 3d view of the swing to be shown below the current
-swing tempo analysis section. Also, provide me the new bin first"; then "after each swing the stick
-resets". Scope: StickS3 + app (Parts 1–2); `p3` keeps its behaviour.
+Updated: 2026-12-04, cloud session. **Current task: Experiment step 1, the raw-recording
+experiment (the user's restart, 2026-12-03/04).** The user's words: "I asked you to do too many
+things at a very early stage … restart (do not remove everything we've done, use them as context)
+and redefine the steps of my experiment":
+* **Experiment step 1:** a controlled experiment with the StickS3 in its current attachment. Press
+  the button → the screen blinks red, red, green → one swing → press the button to end it. 5 swings.
+  No processing on the stick: it records **all sensor readings** so we can see what each sensor
+  outputs and what can be used for swing analysis. Download over **USB** (the user's choice).
+  Record the **microphone too** "and any other sensors the S3 has that could potentially help".
+* **Experiment step 2 (later):** use step 1's findings to redo the automatic capture (the stick
+  waits for the ready moment at address, then records the swing on its own).
+* Naming: "Experiment step 1/2", not "Part 1/2" (those are the project's Parts; confirmed by the user).
+* Everything built so far stays as context.
 
-## 3D view: done (orientation only: club turning about still hands, brief §9.3 tier 2)
+## Plan, Experiment step 1 (design: see docs/10_experiment.md once written)
+StickS3 sensors (M5 docs + M5Unified 0.3.0): BMI270 accel + gyro (1600 Hz FIFO) and its
+temperature; ES8311 codec + MEMS mic (M5.Mic, I2S1: MCK 18, BCK 17, WS 15, DIN 16); M5PM1 PMIC
+(battery mV, VBUS mV, charging); RX8130 RTC (date/time); ESP32-S3 chip temperature; buttons
+(A G11, B G12). No magnetometer. IR TX/RX: not useful.
+- [ ] E1-1 Format + protocol: `.gsx` recording file (sections META json, IMUS, IMUK, POLL, MICS,
+  MICT), serial commands `exp ls|get|rm|time|info`, base64 + CRC32 transfer. Pure C++ header
+  `src/exp/exp_format.h` + host test; Python reader in `sim/exp_report.py`.
+- [ ] E1-2 Firmware: env `sticks3_exp` (own partition table: 2 MB app + ~6 MB LittleFS; no BLE, no
+  analysis). Button A: red/red/green countdown, record from the press (the countdown = still
+  address data) to the stop press (cap 20 s); PSRAM buffers; save to LittleFS ("Saving…").
+  Mic: magnification 1, ADC volume 0 dB (M5Unified sets +32 dB and x16 for voice: the impact
+  would clip). Slow sensors in META. Normal `sticks3` and `p3` builds unchanged.
+- [ ] E1-3 Download page `web/experiment.html` (desktop Chrome/Edge, Web Serial): connect, set the
+  stick's clock, list, download all as ZIP (.gsx + IMU CSV + mic WAV + meta JSON), delete. Tested
+  with a fake serial port in Playwright.
+- [ ] E1-4 Analysis `sim/exp_report.py`: per recording, aligned plots (accel, gyro, mic, temps,
+  events), per-sensor tables (rates, noise and bias at address, peaks, clipping, mic level, impact
+  sound vs accel jolt, mic/IMU time offset from the button clicks). Tested on a synthetic
+  recording from the simulator.
+- [ ] E1-5 Docs (docs/10_experiment.md: how to record and download), STATUS, merged bin, send.
+- [ ] E1-6 (needs the user's 5 swings) Analyse the real recordings → findings → plan step 2.
+
+## Earlier work (context)
+
+### 3D view: done (orientation only: club turning about still hands, brief §9.3 tier 2)
 - [x] 3D-1 Python `club_trace()` + `sim/tests/test_club_trace.py` (12). `0d5fa78`.
 - [x] 3D-2 C++ `Analyzer::clubTrace`; `compare_lifecycle.py` ALL MATCH double + float. `b604bcd`.
 - [x] 3D-3 Firmware: `{"t":"trace","id","t0","dt","n","q"}` after each swing record. `850d662`.
@@ -16,7 +49,7 @@ resets". Scope: StickS3 + app (Parts 1–2); `p3` keeps its behaviour.
   Bin sent: `firmware/dist/golfsense_sticks3_v0.4.0_80029c9.zip` (merged sha256 a0955be6…,
   1,024,720 B; sticks3 958.8 kB / 57.7 kB RAM); ELF kept as `dist/…_80029c9.elf` (git-ignored).
 
-## Reset after each swing (2026-12-03): fix in the 80029c9 bin, waiting on the user's test
+### Reset after each swing (2026-12-03): fix in the 80029c9 bin, waiting on the user's test
 * Cause (most likely; no log yet): the onset fits called `std::pow` on doubles ~10^6 times per
   swing; no double FPU, so one analysis could pass the 5 s task watchdog while the analysis task
   (core 0, prio 3) starved idle0 → panic reset.

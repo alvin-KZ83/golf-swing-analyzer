@@ -44,6 +44,9 @@ class Bmi270Fifo {
   uint32_t i2cFailures() const { return i2c_fail_; }
   uint32_t junkBytes() const { return junk_; }     // bytes stepped over to resync (lost)
   const bmi270::PollInfo& lastPoll() const { return last_; }
+  // Temperature sensor next to the gyro (TEMPERATURE_0/1, 0x22-0x23): 23 degC + raw / 512.
+  // False if the read failed or the sensor has no value yet (raw 0x8000).
+  bool readTemperature(float* deg_c);
 
  private:
   bool wr(uint8_t reg, uint8_t v);

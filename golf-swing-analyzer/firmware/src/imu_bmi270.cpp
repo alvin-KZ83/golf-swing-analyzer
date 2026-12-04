@@ -17,6 +17,15 @@ bool Bmi270Fifo::rd(uint8_t reg, uint8_t* buf, size_t n) {
   return M5.In_I2C.readRegister(app::kImuAddr, reg, buf, n, app::kI2cHz);
 }
 
+bool Bmi270Fifo::readTemperature(float* deg_c) {
+  uint8_t b[2] = {0, 0};
+  if (!rd(0x22, b, 2)) return false;
+  const int16_t raw = static_cast<int16_t>(b[0] | (b[1] << 8));
+  if (raw == INT16_MIN) return false;
+  *deg_c = 23.0f + raw / 512.0f;
+  return true;
+}
+
 void Bmi270Fifo::restartTiming() {
   carry_ = 0;
   k_ = 0;

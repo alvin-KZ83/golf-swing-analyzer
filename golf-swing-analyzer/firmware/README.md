@@ -36,7 +36,10 @@ Board differences live in `src/board.h` (`board_sticks3.cpp`, `board_p3.cpp`),
   [--float]`). No still address is needed; every captured motion gets a schema-2 record
   (docs/03 §5.1); motions that are not swings are shown and sent as rejects with the reason;
   manual recording; the StickS3 default mount (IMU X along the shaft). Thresholds are G3.2's
-  proposals (`lc-0.1`), to be tuned on real traces. `p3` keeps the v0.3 still-address capture
+  proposals (`lc-0.1`), to be tuned on real traces; `lc-0.2` (2026-12-04) set three from the
+  user's recorded practice swings (docs/10 §11.3: window end `follow` 2 s after the downswing,
+  "Ready" under 30 °/s, zero gyro bias at a moving address) and the StickS3's nominal roll to
+  270° (`app_config.h`). `p3` keeps the v0.3 still-address capture
   and its behaviour (its code grew 1.4 kB: the shared screen code has the new branches).
 * **On the stick (2026-12-03): it ran, and reset after each swing.** Cause: the onset fits'
   `pow()` on doubles (no double FPU) pushed the analysis past the 5 s task watchdog. Fixed
@@ -46,8 +49,8 @@ Board differences live in `src/board.h` (`board_sticks3.cpp`, `board_p3.cpp`),
   club's orientation trace (`{"t":"trace"}`, docs/03 §5.2; `Analyzer::clubTrace`, checked against
   Python by `sim/compare_lifecycle.py`). The app draws it under the swing result.
 
-* **Experiment step 1 (2026-12-04, StickS3 only; `docs/10_experiment.md`): builds, not yet run on
-  the stick.** `src/exp/exp_main.cpp` (env `sticks3_exp`, `GS_EXPERIMENT`) replaces `main.cpp`:
+* **Experiment step 1 (2026-12-04, StickS3 only; `docs/10_experiment.md`): ran on the stick
+  (five recordings, docs/10 §11).** `src/exp/exp_main.cpp` (env `sticks3_exp`, `GS_EXPERIMENT`) replaces `main.cpp`:
   button A starts a red/red/green countdown and records the BMI270 FIFO, the microphone
   (M5.Mic at unity gain, codec ADC 0 dB), IMU and chip temperature, battery, VBUS, charging and
   button events until A again (20 s cap), then saves `/rNNNN.gsx` on LittleFS. Format, transfer

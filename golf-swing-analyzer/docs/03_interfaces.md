@@ -160,7 +160,7 @@ schema-1 metrics, and is not stored. Records are at most ~1.5 kB.
 ```json
 {"t":"swing","schema":2,"id":1,"ts":0,"club":"driver","mode":"full","hand":"R",
  "tempo":{…},"backswing_deg":205.0,"speed":{…},"face":{…},"address":{…},"impact":true,"quality":{…},
- "alg":"lc-0.1","cls":"full_swing","cls_conf":"high","cls_reason":null,"end":"finish","addr":"still",
+ "alg":"lc-0.2","cls":"full_swing","cls_conf":"high","cls_reason":null,"end":"finish","addr":"still",
  "win":{"k0":0,"n":5475,"fs":1575.065},
  "ev":{"onset":{"t":1.3159,"c":"high"},"top":{"t":2.2322,"c":"high"},"passage":{"t":2.62,"c":"high"},
        "contact":{"t":2.6193,"c":"medium"},"finish":{"t":2.9758,"c":"medium"}},
@@ -172,7 +172,7 @@ schema-1 metrics, and is not stored. Records are at most ~1.5 kB.
  "clip_ms":{"address":[0,0,0,0,0,0],"backswing":[0,0,0,0,0,0],"downswing":[0,0,0,0,36.8,0],
             "follow_through":[0,0,0,5.7,0.6,5.1],"finish":[0,0,0,0,0,0]},
  "loss":{"gaps":0,"lost":0},"zone":{…}}
-{"t":"reject","schema":2,"id":1,"ts":0,"club":"driver","mode":"full","hand":"R","alg":"lc-0.1",
+{"t":"reject","schema":2,"id":1,"ts":0,"club":"driver","mode":"full","hand":"R","alg":"lc-0.2",
  "cls":"handling","cls_conf":"medium","cls_reason":"peak 94 deg/s; downswing peak 94 dps < 150",
  "end":"stopped","addr":null,"win":{"k0":64,"n":7285,"fs":1601.28},
  "ev":{"onset":{"t":1.5001,"c":"medium"},"top":{"t":null,"why":"no swing found: downswing peak 94 dps < 150"},…,
@@ -184,10 +184,10 @@ schema-1 metrics, and is not stored. Records are at most ~1.5 kB.
 
 | Field | Meaning |
 |-------|---------|
-| `alg` | Detector and threshold version (`lc-0.1`: G3.2's proposed values, **not validated on real swings**) |
+| `alg` | Detector and threshold version (`lc-0.1`: G3.2's proposed values; `lc-0.2`: three of them set from the user's five recorded practice swings, docs/10 §11 — **still not validated on swings with a ball**) |
 | `cls` | `full_swing` (backswing ≥ 150°), `partial_swing`, `putt` (putt mode), `aborted` (a turn back with no proper downswing), `handling` (slow or small: waggles, picking the club up), `timeout` (no finish within 8 s), `uncertain`, `no_motion` |
 | `cls_conf`, `cls_reason` | `high`/`medium`/`low`; why it is not a swing (`null` for swings) |
-| `end` | How the window ended: `finish` (rest after a downswing), `stopped` (rest without one), `timeout`, `split` (the next motion began during the post-roll), `manual` (`rec`) |
+| `end` | How the window ended: `finish` (rest after a downswing), `follow` (no rest within 2 s of the downswing; lc-0.2), `stopped` (rest without one), `timeout`, `split` (the next motion began during the post-roll), `manual` (`rec`) |
 | `addr` | Address the analysis found: `still` (relaxed: < 12 °/s, 0.25 s), `weak` (a brief quiet moment; lower confidence), `null` (no swing) |
 | `win` | The window: `k0` (absolute index of its first sample, as §3.1), `n` samples, measured `fs` |
 | `ev` | Events in seconds from the window's first sample: `onset`, `top`, `passage` (back through the address angle), `contact` (shock; unvalidated), `finish`. Each has `t` and a confidence `c`, or `t: null` and `why` |

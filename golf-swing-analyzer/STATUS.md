@@ -13,8 +13,15 @@ to close when laid out (clamp concept open: the user's decision).
   microphone at 16 kHz, battery, USB power, chip temperature, buttons, clock) from a button press
   (countdown red, red, green) to a second press; no processing on the stick. Five swings, download
   over USB (`web/experiment.html`, Web Serial), report with `sim/exp_report.py`. Separate build
-  `sticks3_exp`; its own flash layout erases the normal swing log. **Built and tested on the PC, not
-  yet run on the stick.** Step 2 (later): redo the automatic capture from what step 1 shows.
+  `sticks3_exp`; its own flash layout erases the normal swing log. **Run on the stick
+  (2026-12-04): five practice swings, no ball, everything recorded (docs/10 §11).** Findings: IMU
+  1592.6 Hz, 0 lost; mic and IMU aligned within ~1 ms; the stick's X along the shaft and its roll
+  270° (not 60°); 3 of 5 addresses never still; no rest after any swing; the gyro never clipped,
+  the accelerometer's shaft axis clipped at 16 g in every swing; the downswing whoosh 31–47 dB over
+  the mic's floor. **The user: "use what we have for preliminary findings to update the other
+  app"** → preliminary Experiment step 2: the normal StickS3 firmware's detector `lc-0.2`
+  (docs/10 §11.3: a `follow` end 2 s after the downswing, "Ready" under 30 °/s, zero bias at a
+  moving address, roll 270°). Next: the same recordings at the range with a ball (docs/10 §12).
   Everything built before stays as context.
 * **2026-11-30: new brief `../sse-gl1-update.md`** (the user's). It uses Sony's SSE-GL1 as a
   benchmark for the existing StickS3 / BMI270, and applies to **Parts 1 and 2 only**. Part 3
@@ -29,7 +36,8 @@ to close when laid out (clamp concept open: the user's decision).
   twin, equivalence check), schema-2 records (class, events with confidence, metrics with
   status, follow-through, total, clipping by phase), rejects shown with the reason on the stick
   and in the app, manual recording, raw export of the last motion, StickS3 default mount
-  (IMU X along the shaft). Thresholds unvalidated (`lc-0.1`): next, real traces. `p3` unchanged
+  (IMU X along the shaft). Thresholds unvalidated (`lc-0.1`; `lc-0.2` set three of them from the
+  five recorded practice swings, docs/10 §11.3). `p3` unchanged
   in behaviour.
 * **First swings on the stick (2026-12-03):** the stick reset after each swing (task watchdog:
   the analysis's double `pow()` calls). Fixed in `39f8089`; waiting for the user's test.
@@ -50,10 +58,10 @@ to close when laid out (clamp concept open: the user's decision).
 | Part | State |
 |------|-------|
 | Part 1 design | **v0.3** in `docs/01_design_requirements.md`; iterations in `docs/02_iteration_log.md` |
-| Part 1 simulation | `pytest sim/tests` passes (115 tests, all parts, 2026-12-04). v0.3 meets every requirement for beginner / female 15 hcp / average male (driver ≤ ≈ 100 mph, irons ≤ ≈ 75 mph). Tempo is accurate at every speed |
-| C++ analysis | Matches Python on 14 test recordings (double, float, streaming capture); the StickS3 lifecycle detector matches its reference on 21 scenarios (`sim/compare_lifecycle.py`, double and float) |
+| Part 1 simulation | `pytest sim/tests` passes (120 tests, all parts, 2026-12-04). v0.3 meets every requirement for beginner / female 15 hcp / average male (driver ≤ ≈ 100 mph, irons ≤ ≈ 75 mph). Tempo is accurate at every speed |
+| C++ analysis | Matches Python on 14 test recordings (double, float, streaming capture); the StickS3 lifecycle detector matches its reference on 23 scenarios (`sim/compare_lifecycle.py`, double and float) |
 | **Part 2 design** | **v0.3** in `docs/04_presentation_design.md`: coverage zones, one cue per swing, 3 feedback modes, phone and device screens. All checks pass (§8 there) |
-| Firmware | Two builds from one source tree via a board layer (`board.h`):<br>• `sticks3` (M5Unified): 958.8 kB flash, 57.7 kB RAM (with P0, the lifecycle capture and the 3D trace, built 2026-12-03);<br>• `p3` (product board: LSM6DSV320X driver, ST7789 via M5GFX, power management): 764.6 kB, 34.6 kB RAM (behaviour unchanged by P0 and the lifecycle work; +1.4 kB of shared screen code).<br>Zones, feedback modes and the screen are in both. **Neither has run on hardware yet**.<br>**P0 (StickS3, `docs/06_benchmark.md` §6):** full BMI270 register readback, I2C / FIFO diagnostics in `status`, `bench <hz> <s>` over USB serial (200–1600 Hz, framed dump with CRC32), raw swing export with `k0`, gaps and the mount; host tool `sim/raw_report.py`.<br>**Lifecycle (StickS3, `docs/09_g32_review.md` §5–6):** capture without a still address, schema-2 records, `reject` messages and "No swing" screens, `rec` (manual recording), raw export of the last swing and the last reject, StickS3 default mount.<br>**3D trace (StickS3):** `{"t":"trace"}` after each swing; reset reason in `hello`<br>**Experiment step 1 (StickS3, `docs/10_experiment.md`):** env `sticks3_exp` (693.9 kB flash, 27.7 kB RAM; 2 MB app + ~6 MB LittleFS): raw recordings of every sensor to flash, USB commands `exp ls|get|rm|time|info|mic|cd`. Not yet run on the stick |
+| Firmware | Two builds from one source tree via a board layer (`board.h`):<br>• `sticks3` (M5Unified): 959.5 kB flash, 57.7 kB RAM (with P0, the lifecycle capture `lc-0.2` and the 3D trace, built 2026-12-04);<br>• `p3` (product board: LSM6DSV320X driver, ST7789 via M5GFX, power management): 764.8 kB, 34.6 kB RAM (behaviour unchanged by P0 and the lifecycle work; +1.4 kB of shared screen code).<br>Zones, feedback modes and the screen are in both. `sticks3` has run on the stick (reset after each swing, fixed in `39f8089`, retest pending); `p3` has not run on hardware.<br>**P0 (StickS3, `docs/06_benchmark.md` §6):** full BMI270 register readback, I2C / FIFO diagnostics in `status`, `bench <hz> <s>` over USB serial (200–1600 Hz, framed dump with CRC32), raw swing export with `k0`, gaps and the mount; host tool `sim/raw_report.py`.<br>**Lifecycle (StickS3, `docs/09_g32_review.md` §5–6):** capture without a still address, schema-2 records, `reject` messages and "No swing" screens, `rec` (manual recording), raw export of the last swing and the last reject, StickS3 default mount.<br>**3D trace (StickS3):** `{"t":"trace"}` after each swing; reset reason in `hello`<br>**Experiment step 1 (StickS3, `docs/10_experiment.md`):** env `sticks3_exp` (693.9 kB flash, 27.7 kB RAM; 2 MB app + ~6 MB LittleFS): raw recordings of every sensor to flash, USB commands `exp ls|get|rm|time|info|mic|cd`. Ran on the stick: five recordings (docs/10 §11) |
 | Web app | Now / Session / Progress / Setup, with the demo history. Schema 2: rejects shown with the reason, partial swings listed but not counted, follow-through; Setup → "Record 5 s", "Raw data of last motion". "Swing in 3D" card under the result (also in Demo). The Web Bluetooth path is untested with the sensor.<br>**Experiment download page** `web/experiment.html` (Web Serial, desktop Chrome/Edge): clock, list, ZIP download (.gsx, CSVs, WAV, metadata), delete; tested in Chromium against a simulated stick |
 | **Part 3 design** | **v0.5**, with v0.6 in progress (clamp redesign, snap fits), in `docs/05_product_design.md`. Clip unit, 52 × 25 × 13.7 mm, 22.8 g with the v0.3 band in the CAD (the side module would have made it 35.9 g):<br>• ESP32-S3-MINI-1-N4R2;<br>• LSM6DSV320X at 1.92 kHz;<br>• ER-TFT1.14-2 screen (same panel type as Part 2);<br>• 502030 cell, 250 mAh;<br>• MCP73831 charger with load sharing;<br>• RT9080 LDO;<br>• USB-C.<br>Clamp: lined V-groove + strap, fits 12.5–16.5 mm shafts; **the tensioning mechanism is open again** (torsion bar not buildable, side module does not close). The CAD still shows the v0.3 band. Electronics as code in `hw/`: netlist, design-rule check, BOM, schematic sheets, and a **KiCad schematic** (`hw/kicad/`). **KiCad 10 is installed: its ERC passes with 0 violations and its own netlist matches the design.** The module uses its real pads. The display and IMU are checked against their datasheets. Concept CAD and STLs in `sim/out/cad/`. **No PCB or hardware yet** |
 
@@ -131,10 +139,11 @@ to close when laid out (clamp concept open: the user's decision).
   (v0.2 step controller vs v0.3 coverage zones).
 
 ## Next
-0. **Experiment step 1 (the user's current task, `docs/10_experiment.md`):** flash the
-   `sticks3_exp` image, record five swings (red, red, green, swing, press), download the ZIP
-   from `web/experiment.html`, send it with a note per recording. Then `sim/exp_report.py` →
-   findings → plan Experiment step 2 (the automatic capture).
+0. **Experiment (the user's current task, `docs/10_experiment.md`):** step 1 done (five practice
+   swings, §11); preliminary step 2 done (`lc-0.2`, bin `golfsense_sticks3_v0.4.0_lc02_b626e5c`).
+   Next (§12): the user records at the range with a ball, with the experiment firmware (the strike
+   sound, the impact with the shaft axis clipped, a real finish, a real address); the report
+   replays each through `lc-0.2`. Wanted: the club's name, a charged battery.
 1. **Part 3 → v0.6** (doc 05 §11):
    * **Clamp: the user's decision (R-P13).** Neither the torsion bar nor the side module works
      with today's assumptions. Options: measure liner and strap friction and the strap's stretch

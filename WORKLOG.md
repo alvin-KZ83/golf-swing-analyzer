@@ -1,6 +1,6 @@
 # Work log: the hand-off file (rules in CLAUDE.md)
 
-Updated: 2026-12-04 (E1-6: the user's 5 swings arrived and were analysed; step 2 started), cloud session. **Current task: Experiment step 1, the raw-recording
+Updated: 2026-12-04 (E1-6 and preliminary step 2 lc-0.2 done; waiting on the user's range session), cloud session. **Current task: Experiment step 1, the raw-recording
 experiment (the user's restart, 2026-12-03/04).** The user's words: "I asked you to do too many
 things at a very early stage … restart (do not remove everything we've done, use them as context)
 and redefine the steps of my experiment":
@@ -40,42 +40,21 @@ temperature; ES8311 codec + MEMS mic (M5.Mic, I2S1: MCK 18, BCK 17, WS 15, DIN 1
   merged sha256 2699140244e3…, 759,840 B; image checksum and hash valid); ELF kept as
   `dist/golfsense_sticks3_exp1_ab5d347.elf` (git-ignored). Pages deploy of `ab5d347`: success
   (github.io itself is blocked by this session's proxy, so the page was not fetched from here).
-- [ ] E1-6 (in progress) The user's ZIP `golfsense_experiment_2026-12-04_124933.zip` (5 practice swings,
-  no ball; scratchpad `user_data_1/exp.zip`, not in the repo). The user: "all swings were the same
-  flow, backswing swing followthrough, but i ended the last one with the club still pointing up. all
-  swings started after i saw green, and should be similar". Then: "I will also use this club in the
-  range later to test it, but use what we have for preliminary findings to update the other app"
-  (= the normal StickS3 GolfSense capture/analysis: Experiment step 2, preliminary; Parts 1–2 only).
-  - [ ] E1-6a `sim/exp_report.py` for real StickS3 data: StickS3 axes (`sticks3_axes(mount_rotation(roll))`,
-    `--roll`, roll from gravity), model-free phases, ready window, mic whoosh, button lag; the
-    synthetic test in StickS3 axes.
-  - [ ] E1-6b Findings → `docs/10_experiment.md` §11, STATUS.
-  - [ ] E2 (preliminary step 2, StickS3 only, `p3` unchanged): replay the 5 recordings through the
-    normal firmware's lifecycle + analysis; fix what fails (Python reference, then the C++ twin,
-    compare_lifecycle ALL MATCH, pytest, firmware build, new bin); docs; report.
-
-### Findings from the 5 swings (to move into docs/10 §11)
-* Recorder fine: 0 IMU samples lost (63k frames), no mic loss. IMU **1592.6 Hz** (−0.46 %; the normal
-  firmware already uses its measured rate for the analysis, SR-4). Mic 15999.75 Hz, first sample
-  20–28 ms after the press. FIFO read every 4.0 ms (max 7), ≤ 11 frames.
-* Sync: stop click mic − IMU jolt = −0.35 … −1.7 ms (within ~1 ms). Button events lag the physical
-  press (IMU jolt, click) by 18–24 ms.
-* Attachment: gravity at address: X 26–32° from up, Y ≈ 90°, Z 58–64° → X along the shaft toward the
-  grip (HW-1 confirmed), **roll ≈ 90°** (firmware nominal 60°: face angle and 3D view off by ~30°).
-  |a| at rest 1.012–1.013 g.
-* Before takeaway: r1, r2 still (< 3 °/s for 0.6 / 1.4 s); r3–r5 never still: last 0.5 s |ω| rms
-  11–14 °/s, max 20–32 °/s (creep / waggle). Green → onset 0.34, 0.52, 1.23, 0.41, 0.42 s. A
-  still-address rule misses 3/5; "quiet" (< ~25–30 °/s, ||a|−1| < ~60 mg, ≥ 0.3 s) works.
-* Phases (model-free, rotation ⟂ shaft, 25 ms mean): backswing 0.91–1.12 s, top→peak 0.366–0.388 s,
-  ratio 2.50–2.90; peak |ω| 1413–1922 °/s (no gyro clipping, max axis 70 %). Lifecycle (StickS3 axes):
-  full_swing r1, r2, r4, r5, tempo 2.66–2.98; **r3 fails**: v0.3 takeaway fit extrapolates back
-  through the slow creep (Tb 3.99 s). Plain v0.3 also fails r4, r5 ("never returned").
-* No finish rest before the stop press (50–300 °/s for 2.7–3.8 s while reaching for the button).
-* **Accel X (shaft) clips at +16 g in every swing** (2.5–58 ms around the rate peak); other axes ≤ 4.5 g.
-* Mic: floor −82…−85 dBFS; **downswing whoosh 40–44 dB above the floor** (−23…−25 dBFS, ~30 ms before
-  the rate peak); backswing +3–5 dB; loudest = button clicks (−17…−20 dBFS); no clipping; no strike
-  (no ball).
-* IMU 45–47 °C; battery 3.44 → 3.32 V (17 → 3 %), RTC not set (set by the page from now on).
+- [x] E1-6 The user's 5 practice swings (ZIP `golfsense_experiment_2026-12-04_124933.zip`, no ball;
+  scratchpad `user_data_1/exp.zip`, not in the repo) analysed. Findings: **docs/10 §11** (moved
+  there). `sim/exp_report.py` now uses StickS3 axes and replays the normal firmware (`f28dda9`).
+  The user: "I will also use this club in the range later to test it, but use what we have for
+  preliminary findings to update the other app" (= the normal StickS3 firmware; Parts 1–2 only).
+- [x] E2 (preliminary step 2) `lc-0.2` (`b626e5c`): `follow` end 2 s after the downswing, "Ready"
+  under 30 °/s, zero gyro bias at a moving address (> 1 °/s), StickS3 nominal roll 270°. Python +
+  C++; compare_lifecycle ALL MATCH (double, float, 23), compare_cpp ALL MATCH, pytest 120 passed;
+  `p3` unchanged in behaviour. Bin: `firmware/dist/golfsense_sticks3_v0.4.0_lc02_b626e5c.zip`
+  (merged sha256 8c32e3b1…, 1,025,376 B; ELF kept, git-ignored). Docs: docs/10 §11–12, docs/03,
+  STATUS, firmware README.
+- [ ] Next (needs the user): range session with a ball, experiment firmware (docs/10 §12); then the
+  report on that ZIP → strike sound, impact with the shaft axis clipped, real finish and address.
+  Ideas not started: estimate the roll at every address (gravity + takeaway) instead of a fixed
+  nominal; a mic-based strike / downswing cue in the normal firmware (needs ball data first).
 
 ## Earlier work (context)
 
@@ -102,12 +81,10 @@ temperature; ES8311 codec + MEMS mic (M5.Mic, I2S1: MCK 18, BCK 17, WS 15, DIN 1
   may be needed).
 
 ## Waiting on the user
-0. **Experiment step 1 (current):** flash `golfsense_sticks3_exp1_ab5d347_merged.bin` at 0x0 (erases the
-   normal swing log), record 5 swings (A → red, red, green → swing → A), download the ZIP from
-   `web/experiment.html`, send it with a note per recording number (club, ball or not, anything odd);
-   the USB log if anything failed. Then E1-6: `python sim/exp_report.py <zip>` → findings → step 2.
-   Unverified on hardware: mic settings (unity gain, ADC 0 dB written after M5.Mic.begin), saving and
-   download speed, screens, buttons, RTC, battery readings (docs/10 §9).
+0. **Experiment (current):** sent 2026-12-04: the findings (docs/10 §11), the lc-0.2 bin. Asked
+   for: the range session with a ball using the experiment firmware (docs/10 §12; note per
+   recording: hit well / thin / fat / missed), the club's name, a charged battery (3.3 V at the
+   end of the first session). The lc-0.2 normal firmware is for live results if wanted.
 1. (Before the restart; the experiment comes first now) **Flash and test the 80029c9 bin** (reset fix + 3D trace; offset 0x0; sha256 a0955be6…), sent
    2026-12-03. App: reload to get SW cache v8. Asked for: does it still reset (hello `rst`); the
    `analysis … ms` and `trace: … points` serial lines; does "Swing in 3D" look right; and still:
@@ -156,7 +133,9 @@ temperature; ES8311 codec + MEMS mic (M5.Mic, I2S1: MCK 18, BCK 17, WS 15, DIN 1
 * **StickS3 mount (2026-12-02):** cradle drawn (doc 07, `sim/sticks3_cradle.py`).
 * **StickS3 nominal mount (C-5), 2026-12-03:** the StickS3 build now defaults to IMU X along the
   shaft toward the grip (step A′); HW-1 still to confirm.
+* **StickS3 attachment roll (2026-12-04):** measured 268–273° on the user's 5 swings; nominal
+  roll now 270° (`kMountRollDeg`, lc-0.2; docs/10 §11). Axis X along the shaft confirmed.
 * **Cloud GitHub access (2026-11-30):** the Claude GitHub app has write access; pushes to `main` work.
 
 ## Last commit
-`80029c9` (docs step F), `bb74fa9` (app), `850d662` (firmware); see `git log -1` for the WORKLOG commit after it.
+`b626e5c` (lc-0.2), `f28dda9` (report); see `git log -1` for the docs/WORKLOG commit after it.

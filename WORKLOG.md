@@ -26,6 +26,13 @@ the old layout); env `sticks3_exp` goes. Swing mode answers `exp …` serial com
   Experiment mode (docs/10 §12). If the double press is awkward: the window is `window_ms` (500)
   in `double_click.h`.
 
+- [ ] **2026-12-04, after the two-mode bin: the user: "Would the latest version work with the cplus2?
+  The s3 got bricked".** Answered: not as is (ESP32 not S3, MPU6886 not BMI270, PDM mic, USB-serial
+  chip); a `stickc_plus2` build is possible but new and untested. Asked: what the S3 showed and what
+  was flashed (the two-mode bin is its first run on hardware: a possible cause); recovery = download
+  mode (hold power until the green LED blinks), erase, flash; known-good image `exp1_ab5d347`.
+  Waiting on: the S3 symptoms, and whether to build for the Plus2.
+
 ## Experiment (context)
 * **Experiment step 1:** a controlled experiment with the StickS3 in its current attachment. Press
   the button → the screen blinks red, red, green → one swing → press the button to end it. 5 swings.

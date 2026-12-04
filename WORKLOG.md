@@ -1,6 +1,6 @@
 # Work log: the hand-off file (rules in CLAUDE.md)
 
-Updated: 2026-12-04 (E1-1..E1-4 done; next E1-5), cloud session. **Current task: Experiment step 1, the raw-recording
+Updated: 2026-12-04 (E1-1..E1-5 done; waiting on the user's 5 swings), cloud session. **Current task: Experiment step 1, the raw-recording
 experiment (the user's restart, 2026-12-03/04).** The user's words: "I asked you to do too many
 things at a very early stage … restart (do not remove everything we've done, use them as context)
 and redefine the steps of my experiment":
@@ -35,7 +35,11 @@ temperature; ES8311 codec + MEMS mic (M5.Mic, I2S1: MCK 18, BCK 17, WS 15, DIN 1
   events), per-sensor tables (rates, noise and bias at address, peaks, clipping, mic level, impact
   sound vs accel jolt, mic/IMU time offset from the button clicks). Tested on a synthetic
   recording from the simulator.
-- [ ] E1-5 Docs (docs/10_experiment.md: how to record and download), STATUS, merged bin, send.
+- [x] E1-5 Docs `docs/10_experiment.md`, STATUS, firmware README (`ab5d347`). Bin sent 2026-12-04:
+  `firmware/dist/golfsense_sticks3_exp1_ab5d347.zip` (merged + parts + FLASH.txt + SHA256SUMS;
+  merged sha256 2699140244e3…, 759,840 B; image checksum and hash valid); ELF kept as
+  `dist/golfsense_sticks3_exp1_ab5d347.elf` (git-ignored). Pages deploy of `ab5d347`: success
+  (github.io itself is blocked by this session's proxy, so the page was not fetched from here).
 - [ ] E1-6 (needs the user's 5 swings) Analyse the real recordings → findings → plan step 2.
 
 ## Earlier work (context)
@@ -63,7 +67,13 @@ temperature; ES8311 codec + MEMS mic (M5.Mic, I2S1: MCK 18, BCK 17, WS 15, DIN 1
   may be needed).
 
 ## Waiting on the user
-1. **Flash and test the 80029c9 bin** (reset fix + 3D trace; offset 0x0; sha256 a0955be6…), sent
+0. **Experiment step 1 (current):** flash `golfsense_sticks3_exp1_ab5d347_merged.bin` at 0x0 (erases the
+   normal swing log), record 5 swings (A → red, red, green → swing → A), download the ZIP from
+   `web/experiment.html`, send it with a note per recording number (club, ball or not, anything odd);
+   the USB log if anything failed. Then E1-6: `python sim/exp_report.py <zip>` → findings → step 2.
+   Unverified on hardware: mic settings (unity gain, ADC 0 dB written after M5.Mic.begin), saving and
+   download speed, screens, buttons, RTC, battery readings (docs/10 §9).
+1. (Before the restart; the experiment comes first now) **Flash and test the 80029c9 bin** (reset fix + 3D trace; offset 0x0; sha256 a0955be6…), sent
    2026-12-03. App: reload to get SW cache v8. Asked for: does it still reset (hello `rst`); the
    `analysis … ms` and `trace: … points` serial lines; does "Swing in 3D" look right; and still:
    * the serial lines per motion (`window <class>, end <reason>, analysis … ms …`, `no swing: …`);

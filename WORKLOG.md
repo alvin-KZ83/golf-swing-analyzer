@@ -1,6 +1,6 @@
 # Work log: the hand-off file (rules in CLAUDE.md)
 
-Updated: 2026-12-04 (E1-1..E1-5 done; waiting on the user's 5 swings), cloud session. **Current task: Experiment step 1, the raw-recording
+Updated: 2026-12-04 (E1-6: the user's 5 swings arrived and were analysed; step 2 started), cloud session. **Current task: Experiment step 1, the raw-recording
 experiment (the user's restart, 2026-12-03/04).** The user's words: "I asked you to do too many
 things at a very early stage … restart (do not remove everything we've done, use them as context)
 and redefine the steps of my experiment":
@@ -40,7 +40,42 @@ temperature; ES8311 codec + MEMS mic (M5.Mic, I2S1: MCK 18, BCK 17, WS 15, DIN 1
   merged sha256 2699140244e3…, 759,840 B; image checksum and hash valid); ELF kept as
   `dist/golfsense_sticks3_exp1_ab5d347.elf` (git-ignored). Pages deploy of `ab5d347`: success
   (github.io itself is blocked by this session's proxy, so the page was not fetched from here).
-- [ ] E1-6 (needs the user's 5 swings) Analyse the real recordings → findings → plan step 2.
+- [ ] E1-6 (in progress) The user's ZIP `golfsense_experiment_2026-12-04_124933.zip` (5 practice swings,
+  no ball; scratchpad `user_data_1/exp.zip`, not in the repo). The user: "all swings were the same
+  flow, backswing swing followthrough, but i ended the last one with the club still pointing up. all
+  swings started after i saw green, and should be similar". Then: "I will also use this club in the
+  range later to test it, but use what we have for preliminary findings to update the other app"
+  (= the normal StickS3 GolfSense capture/analysis: Experiment step 2, preliminary; Parts 1–2 only).
+  - [ ] E1-6a `sim/exp_report.py` for real StickS3 data: StickS3 axes (`sticks3_axes(mount_rotation(roll))`,
+    `--roll`, roll from gravity), model-free phases, ready window, mic whoosh, button lag; the
+    synthetic test in StickS3 axes.
+  - [ ] E1-6b Findings → `docs/10_experiment.md` §11, STATUS.
+  - [ ] E2 (preliminary step 2, StickS3 only, `p3` unchanged): replay the 5 recordings through the
+    normal firmware's lifecycle + analysis; fix what fails (Python reference, then the C++ twin,
+    compare_lifecycle ALL MATCH, pytest, firmware build, new bin); docs; report.
+
+### Findings from the 5 swings (to move into docs/10 §11)
+* Recorder fine: 0 IMU samples lost (63k frames), no mic loss. IMU **1592.6 Hz** (−0.46 %; the normal
+  firmware already uses its measured rate for the analysis, SR-4). Mic 15999.75 Hz, first sample
+  20–28 ms after the press. FIFO read every 4.0 ms (max 7), ≤ 11 frames.
+* Sync: stop click mic − IMU jolt = −0.35 … −1.7 ms (within ~1 ms). Button events lag the physical
+  press (IMU jolt, click) by 18–24 ms.
+* Attachment: gravity at address: X 26–32° from up, Y ≈ 90°, Z 58–64° → X along the shaft toward the
+  grip (HW-1 confirmed), **roll ≈ 90°** (firmware nominal 60°: face angle and 3D view off by ~30°).
+  |a| at rest 1.012–1.013 g.
+* Before takeaway: r1, r2 still (< 3 °/s for 0.6 / 1.4 s); r3–r5 never still: last 0.5 s |ω| rms
+  11–14 °/s, max 20–32 °/s (creep / waggle). Green → onset 0.34, 0.52, 1.23, 0.41, 0.42 s. A
+  still-address rule misses 3/5; "quiet" (< ~25–30 °/s, ||a|−1| < ~60 mg, ≥ 0.3 s) works.
+* Phases (model-free, rotation ⟂ shaft, 25 ms mean): backswing 0.91–1.12 s, top→peak 0.366–0.388 s,
+  ratio 2.50–2.90; peak |ω| 1413–1922 °/s (no gyro clipping, max axis 70 %). Lifecycle (StickS3 axes):
+  full_swing r1, r2, r4, r5, tempo 2.66–2.98; **r3 fails**: v0.3 takeaway fit extrapolates back
+  through the slow creep (Tb 3.99 s). Plain v0.3 also fails r4, r5 ("never returned").
+* No finish rest before the stop press (50–300 °/s for 2.7–3.8 s while reaching for the button).
+* **Accel X (shaft) clips at +16 g in every swing** (2.5–58 ms around the rate peak); other axes ≤ 4.5 g.
+* Mic: floor −82…−85 dBFS; **downswing whoosh 40–44 dB above the floor** (−23…−25 dBFS, ~30 ms before
+  the rate peak); backswing +3–5 dB; loudest = button clicks (−17…−20 dBFS); no clipping; no strike
+  (no ball).
+* IMU 45–47 °C; battery 3.44 → 3.32 V (17 → 3 %), RTC not set (set by the page from now on).
 
 ## Earlier work (context)
 

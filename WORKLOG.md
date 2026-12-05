@@ -1,6 +1,6 @@
 # Work log: the hand-off file (rules in CLAUDE.md)
 
-Updated: 2026-12-05 (guide page published; its downloads wait on the user's choice; waiting for a new StickS3), cloud session.
+Updated: 2026-12-05 (guide page with downloads published, public; waiting for a new StickS3), cloud session.
 **Current task (the user, 2026-12-04): "combine both the swing and the experiment into one app that
 I can change to using the side button on the s3, so not the main blue button but the larger side
 button opposite the power button"** (= KEY2 / BtnB, G12; StickS3 only, Parts 1–2; p3 unchanged).
@@ -47,7 +47,7 @@ the old layout); env `sticks3_exp` goes. Swing mode answers `exp …` serial com
   USB-C top, KEY2 left, power right; down-the-line diagram); calibration on the stick; Swing and
   Experiment step by step; keys and screens; flashing; version. Orientation from
   `sticks3_axes(mount_rotation(270))` and the 5 recordings (docs/10 §11).
-- [ ] **2026-12-05, the user uploaded `golfsense_sticks3_v1.0.zip`: "Is it possible to include these
+- [x] **2026-12-05, the user uploaded `golfsense_sticks3_v1.0.zip`: "Is it possible to include these
   files for download, or provide a link to download them?"** The zip = the 44b9bf6 firmware package
   (all 7 files byte-identical to `firmware/dist`) + `G3_2_backplate.stl` + `G3_2_cap.stl` (ASCII,
   OpenSCAD, geometry only). The guide page is now **public** (the user shared it). Prepared in the
@@ -55,9 +55,11 @@ the old layout); env `sticks3_exp` goes. Swing mode answers `exp …` serial com
   only, clamp STLs only) via the page's `downloads` capability (only allow-listed types such as
   .zip; `<a download>` is blocked in the viewer), and G3.2 clamp assembly steps. **Declaring the
   capability on the public page was blocked by the permission check** (it would make the STLs and
-  firmware public). Asked the user: confirm public, firmware only, a private page, or a GitHub
-  release for the firmware. STLs still not in the repo. docs/09 §3 orientation: 270° (was 60°),
-  `ee36b51`.
+  firmware public). Asked the user; **the user: "1, public is fine"**. Done: page declares
+  `downloads` + `assets`; the 3 zips are artifact assets (`/_blob/…`; .zip can't be a page file),
+  sha256 checked; buttons fetch the asset and call `downloads.save` (a confirmation prompt), with
+  direct links as the fallback where the capability is missing. Not yet tried in the viewer: the
+  user to try a button. STLs still not in the repo. docs/09 §3 orientation: 270° (was 60°), `ee36b51`.
 
 ## Experiment (context)
 * **Experiment step 1:** a controlled experiment with the StickS3 in its current attachment. Press

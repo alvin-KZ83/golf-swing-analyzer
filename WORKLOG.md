@@ -1,6 +1,6 @@
 # Work log: the hand-off file (rules in CLAUDE.md)
 
-Updated: 2026-12-04 (M: one StickS3 firmware with both modes, done and sent; waiting on the user), cloud session.
+Updated: 2026-12-05 (M done and sent; user guide page published; waiting on the user for a new StickS3), cloud session.
 **Current task (the user, 2026-12-04): "combine both the swing and the experiment into one app that
 I can change to using the side button on the s3, so not the main blue button but the larger side
 button opposite the power button"** (= KEY2 / BtnB, G12; StickS3 only, Parts 1–2; p3 unchanged).
@@ -37,6 +37,16 @@ the old layout); env `sticks3_exp` goes. Swing mode answers `exp …` serial com
   the Plus2 needs a new IMU driver, mic setup and re-tuning). On the new stick: flash the two-mode
   bin (its first hardware run; `exp1_ab5d347` is the known-good fallback), check the switch, then the
   range session. No Plus2 work unless the user asks.
+- [x] **2026-12-05, the user: "create an artifact to describe the function of the latest
+  v0.4.0_modes_44b9bf6 … links to the web apps for both the swing and the experiment … explain
+  CLEARLY how to use the device, based on where the clamp is, where it should be oriented".** Published
+  a private page "GolfSense Stick Guide" (https://claude.ai/artifact/6sSUvPU383iWmvXadkTfXW; not in
+  the repo): links (Swing app, experiment page, web flasher); the two modes and the switch; mounting
+  (bare shaft 10–15 mm below the grip, USB-C up, screen toward the toe = away from the golfer at
+  address, KEY2 away from the target; self-check: club upright, toe at you, face right → screen,
+  USB-C top, KEY2 left, power right; down-the-line diagram); calibration on the stick; Swing and
+  Experiment step by step; keys and screens; flashing; version. Orientation from
+  `sticks3_axes(mount_rotation(270))` and the 5 recordings (docs/10 §11).
 
 ## Experiment (context)
 * **Experiment step 1:** a controlled experiment with the StickS3 in its current attachment. Press

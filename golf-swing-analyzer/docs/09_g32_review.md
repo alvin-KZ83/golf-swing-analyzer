@@ -82,8 +82,12 @@ orientation-only view, which the brief allows as experimental.
   Weigh it (R-7 in [06 §5](06_benchmark.md)). The heavier the unit, the more clamp force it needs
   ([07 §3](07_sticks3_cradle.md)).
 * **Orientation.** The stick's long axis lies along the shaft and its back faces the shaft, the
-  same as the design and the cradle. The round bore lets it turn freely, so set the roll by eye
-  (60°, [07 §4](07_sticks3_cradle.md)), mark it, and run the mount calibration every time. The
+  same as the design and the cradle; the USB-C end goes at the plate's notch, toward the grip. The
+  round bore lets it turn freely, so set the roll by eye and mark it. Since lc-0.2 the StickS3
+  default is the user's measured roll, **270°: the screen faces the same way as the toe** (away
+  from the golfer at address, the side key away from the target; [10 §11](10_experiment.md)). At
+  that roll the default mount fits and the calibration only refines it; at any other (such as the
+  60° of [07 §4](07_sticks3_cradle.md)), run the mount calibration. The
   IMU sits ≈ 19–20 mm from the axis [A]; in simulation that changes nothing that matters
   ([07 §3](07_sticks3_cradle.md)).
 * **Good points:** every key, port and the screen stay free, and two bolts can clamp far harder
